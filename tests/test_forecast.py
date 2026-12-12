@@ -9,7 +9,7 @@ class Tests(unittest.TestCase):
             p=Path(d)/'usage.json'
             f.reserve(p,'2026-12-12',8)
             with self.assertRaises(ValueError): f.reserve(p,'2026-12-12',8)
-            with self.assertRaises(ValueError): f.reserve(p,'2026-12-13',601)
+            with self.assertRaises(ValueError): f.reserve(p,'2026-12-13',f.LIMIT_DAY+1)
     def test_snapshot(self):
         h={k:[0] for k in f.FIELDS.split(',')}
         h['time']=['2026-12-19T09:00']
@@ -18,6 +18,34 @@ class Tests(unittest.TestCase):
         h['snow_depth']=[None]
         with self.assertRaises(ValueError): check()
         with self.assertRaises(ValueError): f.snapshot(['a'],[],datetime.now())
+
+class Fetch(unittest.TestCase):
+    def test_chunks_and_rounding(self):
+        import io, json as j
+        from urllib.parse import urlparse, parse_qs
+        calls=[]
+        def opener(req,timeout):
+            q=parse_qs(urlparse(req.full_url).query); calls.append(q)
+            n=len(q['latitude'][0].split(','))
+            h=dict(time=['t0','t1'],snowfall=[0.123,1],snow_depth=[0.456,None],temperature_2m=[-3.21,0],
+                   wind_speed_10m=[12.6,0],wind_gusts_10m=[40.4,0],visibility=[24140.0,100])
+            return io.BytesIO(j.dumps([dict(hourly=h)]*n if n>1 else dict(hourly=h)).encode())
+        old=f.CHUNK; f.CHUNK=2
+        try:
+            places=[['a','PL',49,20,800]]*3+[['b','PL',49,20,None]]
+            rows=f.fetch(places,opener,pause=0)
+        finally: f.CHUNK=old
+        self.assertEqual(len(calls),3); self.assertNotIn('elevation',calls[2]); self.assertIn('elevation',calls[0])
+        d=f.snapshot(places,rows,datetime.now())
+        self.assertEqual(d['time'],['t0','t1']); self.assertNotIn('time',d['rows'][0]['hourly'])
+        h=d['rows'][3]['hourly']
+        self.assertEqual((h['snowfall'][0],h['snow_depth'][0],h['temperature_2m'][0],h['wind_speed_10m'][0],h['visibility'][0]),(0.1,0.46,-3.2,13,24100))
+    def test_broken_rows(self):
+        ok={'hourly':dict({k:[1] for k in f.FIELDS.split(',')},time=['t'])}
+        bad={'hourly':dict({k:[None] for k in f.FIELDS.split(',')},time=['t'])}
+        d=f.snapshot(['x']*11,[ok]*10+[bad],datetime.now())
+        self.assertEqual(d['broken'],1); self.assertEqual(d['rows'][10]['hourly']['snow_depth'],[None])
+        with self.assertRaises(ValueError): f.snapshot(['x']*5,[ok]*4+[bad],datetime.now())
 
 class Avalanche(unittest.TestCase):
     doc={'bulletins':[{'bulletinID':'b1','publicationTime':'2026-12-11T16:00:00+00:00',

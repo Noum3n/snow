@@ -254,22 +254,27 @@ async function get(url){
 async function load(){
  places=await get('places.json');
  message='Pobieram prognozę…';render();
- const valid=x=>x&&JSON.stringify(x.places)===JSON.stringify(places)&&x.rows?.length===places.length&&x.rows.every(r=>r.hourly?.time)&&new Date(x.at).toLocaleDateString('sv-SE',{timeZone:tz})===today;
- let x=await get('data.json').catch(()=>null);
+ const same=x=>{if(x?.time)x.rows?.forEach(r=>{if(r.hourly&&!r.hourly.time)r.hourly.time=x.time});return x&&JSON.stringify(x.places)===JSON.stringify(places)&&x.rows?.length===places.length&&x.rows.every(r=>r.hourly?.time)};
+ const fresh=x=>same(x)&&new Date(x.at).toLocaleDateString('sv-SE',{timeZone:tz})===today;
+ let x=await get('data.json').catch(()=>null),stale=null;
  const av=x?.avalanche||null;
- if(!valid(x))x=JSON.parse(read('cache')||'null');
- if(!valid(x)){
+ if(!fresh(x)){stale=same(x)?x:null;x=places.length<=50?JSON.parse(read('cache')||'null'):null}
+ if(!fresh(x)&&places.length<=50){
   const q=new URLSearchParams({hourly:'snowfall,snow_depth,temperature_2m,wind_speed_10m,wind_gusts_10m,visibility',forecast_days:8,past_days:1,timezone:tz});
   ['latitude','longitude','elevation'].forEach((k,i)=>q.set(k,places.map(p=>p[i+2]).join(',')));
   const attempts=Number(read('requests:'+today));
-  if(attempts>=3){message='Wyczerpano 3 próby na dziś. Brak rankingu.';render();return}
-  write('requests:'+today,attempts+1);
-  const rows=await get('https://api.open-meteo.com/v1/forecast?'+q);
-  x={at:new Date().toISOString(),places,rows,avalanche:av};
-  if(!valid(x))throw Error('format');
-  write('cache',JSON.stringify(x));
+  if(attempts<3){
+   write('requests:'+today,attempts+1);
+   const rows=await get('https://api.open-meteo.com/v1/forecast?'+q).catch(()=>null);
+   x={at:new Date().toISOString(),places,rows,avalanche:av};
+   if(fresh(x))write('cache',JSON.stringify(x));
+  }
+ }
+ if(!fresh(x)){
+  if(!stale){message='Brak dzisiejszych danych. Spróbuj później.';render();return}
+  x=stale;
  }
  if(av&&!x.avalanche)x.avalanche=av;
- data=x;message='Dane z '+new Date(x.at).toLocaleString('pl-PL',{timeZone:tz,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});render();
+ data=x;message=(x===stale?'Dane nieaktualne, z ':'Dane z ')+new Date(x.at).toLocaleString('pl-PL',{timeZone:tz,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});render();
 }
 load().catch(()=>{message='Nie udało się pobrać danych. Sprawdź połączenie i odśwież stronę.';render()});

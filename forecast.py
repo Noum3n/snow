@@ -1,5 +1,5 @@
 """Generate a daily snapshot. Leave the last good file untouched on failure."""
-import json
+import json, time
 from datetime import datetime
 from pathlib import Path
 from urllib.request import urlopen, Request
@@ -21,26 +21,63 @@ def save(path, data):
     tmp.write_text(json.dumps(data, ensure_ascii=False))
     tmp.replace(path)
 
+LIMIT_DAY, LIMIT_MONTH = 1500, 300000   # Open-Meteo free tier: 10 000 calls a day
+CHUNK = 100
+DIGITS = dict(snowfall=1, snow_depth=2, temperature_2m=1, wind_speed_10m=0, wind_gusts_10m=0, visibility=-2)
+
 def reserve(path, day, count):
     usage = json.loads(path.read_text()) if path.exists() else {}
     used = usage.get(day, 0)
     total = sum(v for k,v in usage.items() if k.startswith(day[:7]))
-    if used or count > 600 or total+count > 300000:
+    if used or count > LIMIT_DAY or total+count > LIMIT_MONTH:
         raise ValueError('Daily batch already attempted or limit reached')
     usage[day] = count
     save(path, usage)
     print('Locations today/month:',count,total+count)
 
+def num(v, d):
+    if not (isinstance(v,(float,int)) and isfinite(v)): return None
+    v = round(v, d)
+    return int(v) if d <= 0 else v
+
 def snapshot(places, rows, now):
+    """Shared time axis, rounded values. Up to 10% broken locations become empty rows."""
     if len(places) != len(rows):
         raise ValueError('Missing locations')
+    time = rows[0]['hourly']['time'] if rows else []
+    out, bad = [], 0
     for row in rows:
-        h = row['hourly']
-        if not h['time'] or any(len(h[k])!=len(h['time']) for k in FIELDS.split(',')):
-            raise ValueError('Missing hours')
-        if not any(isinstance(v,(float,int)) and isfinite(v) for v in h['snow_depth']):
-            raise ValueError('Missing snow depth')
-    return dict(at=now.isoformat(), places=places, rows=rows)
+        h = row.get('hourly') or {}
+        ok = (h.get('time') == time and time and all(len(h.get(k) or []) == len(time) for k in FIELDS.split(','))
+              and any(num(v, 2) is not None for v in h['snow_depth']))
+        if not ok:
+            bad += 1
+            out.append(dict(hourly={k: [None]*len(time) for k in FIELDS.split(',')}))
+            continue
+        out.append(dict(hourly={k: [num(v, DIGITS[k]) for v in h[k]] for k in FIELDS.split(',')}))
+    if not time or bad > len(rows) * 0.1:
+        raise ValueError(f'Missing data for {bad} of {len(rows)} locations')
+    return dict(at=now.isoformat(), time=time, places=places, rows=out, broken=bad)
+
+def fetch(places, opener=urlopen, pause=20):
+    """Open-Meteo in chunks; places without elevation use the model's own terrain height."""
+    rows = [None] * len(places)
+    groups = [[i for i,p in enumerate(places) if p[4] is not None], [i for i,p in enumerate(places) if p[4] is None]]
+    first = True
+    for g, idx in enumerate(groups):
+        for k in range(0, len(idx), CHUNK):
+            part = idx[k:k+CHUNK]
+            if not first: time.sleep(pause)
+            first = False
+            args = dict(latitude=','.join(str(places[i][2]) for i in part),
+                        longitude=','.join(str(places[i][3]) for i in part),
+                        hourly=FIELDS, timezone='Europe/Warsaw', forecast_days=8, past_days=1)
+            if g == 0: args['elevation'] = ','.join(str(places[i][4]) for i in part)
+            with opener(Request(API+urlencode(args), headers={'User-Agent': 'gdzie-snieg (private)'}), timeout=60) as f:
+                res = json.load(f)
+            res = res if isinstance(res, list) else [res]
+            for i, r in zip(part, res): rows[i] = r
+    return rows
 
 def bulletins(doc, fetched):
     """Reduce an EAWS (CAAML v6 JSON) file to what the app shows, per region."""
@@ -89,13 +126,11 @@ def avalanche(now, opener=urlopen):
 def update():
     places = json.loads((PUBLIC/'places.json').read_text())
     now = datetime.now(ZoneInfo('Europe/Warsaw'))
-    args = {k:','.join(str(p[i]) for p in places) for i,k in enumerate(['latitude','longitude','elevation'],2)}
-    args.update(hourly=FIELDS,timezone='Europe/Warsaw',forecast_days=8,past_days=1)
     reserve(ROOT/'usage.json',now.date().isoformat(),len(places))
-    with urlopen(API+urlencode(args),timeout=30) as f:
-        data = snapshot(places,json.load(f),now)
+    data = snapshot(places, fetch(places), now)
     data['avalanche'] = avalanche(now)
     save(PUBLIC/'data.json',data)
+    print('Saved', len(places), 'places,', data['broken'], 'without data')
 
 if __name__ == '__main__':
     update()

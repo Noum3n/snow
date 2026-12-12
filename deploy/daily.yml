@@ -1,0 +1,56 @@
+# Daily job for the public repo Noum3n/snow (copied there as .github/workflows/daily.yml).
+# Runs the tests, fetches the forecast and avalanche bulletins, commits data.json
+# and publishes public/ on GitHub Pages (noum3n.github.io/snow).
+name: daily
+on:
+  schedule:
+    - cron: '0 4 * * *'   # 04:00 UTC = 05:00 Warsaw in winter
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: daily
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Tests
+        run: |
+          python -m unittest discover -s tests
+          node tests/run_js.js
+      - name: Fetch data
+        if: github.event_name != 'push'
+        run: python forecast.py
+      - name: Commit data
+        if: github.event_name != 'push'
+        run: |
+          git config user.name 'github-actions'
+          git config user.email 'github-actions@users.noreply.github.com'
+          git add public/data.json usage.json
+          git diff --cached --quiet || git commit -m "Data $(date -u +%F)"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

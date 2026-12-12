@@ -96,7 +96,7 @@ function warning(tour){
 function render(){
  tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)));
  Array.from(el('days').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(day.value===dates[j])));
- el('filterTitle').textContent=originInput.value+' • '+(Number(limit.value)>0?limit.value+' min':'Bez limitu');
+ el('filterTitle').textContent=(originInput.value||'Ustaw punkt startu')+' • '+(Number(limit.value)>0?limit.value+' min':'Bez limitu');
  el('state').textContent=(dates.indexOf(day.value)>3?'Wstępna • ':'')+message;
  list.replaceChildren();
  const max=Number(limit.value)>0?Number(limit.value):Infinity;
@@ -144,6 +144,7 @@ async function load(){
  message='Pobieram prognozę…';render();
  const valid=x=>x&&JSON.stringify(x.places)===JSON.stringify(places)&&x.rows?.length===places.length&&x.rows.every(r=>r.hourly?.time)&&new Date(x.at).toLocaleDateString('sv-SE',{timeZone:tz})===today;
  let x=await get('data.json').catch(()=>null);
+ const av=x?.avalanche||null;
  if(!valid(x))x=JSON.parse(read('cache')||'null');
  if(!valid(x)){
   const q=new URLSearchParams({hourly:'snowfall,snow_depth,temperature_2m,wind_speed_10m,wind_gusts_10m,visibility',forecast_days:8,past_days:1,timezone:tz});
@@ -152,10 +153,11 @@ async function load(){
   if(attempts>=3){message='Wyczerpano 3 próby na dziś. Brak rankingu.';render();return}
   write('requests:'+today,attempts+1);
   const rows=await get('https://api.open-meteo.com/v1/forecast?'+q);
-  x={at:new Date().toISOString(),places,rows};
+  x={at:new Date().toISOString(),places,rows,avalanche:av};
   if(!valid(x))throw Error('format');
   write('cache',JSON.stringify(x));
  }
+ if(av&&!x.avalanche)x.avalanche=av;
  data=x;message='Model Open-Meteo • pobrano '+new Date(x.at).toLocaleString('pl-PL',{timeZone:tz});render();
 }
 load().catch(()=>{message='Nie udało się pobrać danych. Brak rankingu. Sprawdź połączenie i odśwież stronę.';render()});

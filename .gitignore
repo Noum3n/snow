@@ -1,0 +1,5 @@
+__pycache__/
+usage.json
+public/data.json
+*.tmp
+.DS_Store

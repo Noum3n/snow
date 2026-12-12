@@ -1,0 +1,42 @@
+<!doctype html><html lang="pl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gdzie śnieg?</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="peak.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f7;color:#103444;font:15px/1.35 system-ui;font-variant-numeric:tabular-nums}
+main,header>div{max-width:760px;margin:auto;padding:12px 14px}header{background:#103444;color:white}
+header img,header svg{width:36px!important;float:right}h1{font-size:23px;margin:0;letter-spacing:-.7px}
+button,input{font:inherit;color:inherit;border:0;border-radius:10px;background:none;padding:0;cursor:pointer}
+nav,#days,.flex,.line{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#days{margin:10px 0;gap:1px}#days button{flex:1;padding:5px 0;color:#c5dbe5;font-size:12px}
+#days b{display:block;font-size:17px;color:white}#days [aria-pressed=true],#days [aria-pressed=true] b,nav [aria-pressed=true]{background:#98efd6;color:#103444}
+nav{background:#234757;border-radius:12px;padding:3px}nav button{flex:1;padding:8px 0;font-weight:600}
+summary{cursor:pointer;color:#166658;font-weight:600}input{width:100%;padding:10px;background:#fff;border:1px solid #cbdbe1;font-size:16px}
+label{display:block;font-size:13px;margin:9px 0;min-width:0}#filters label:first-child{flex:2}#filters label+label{flex:1}
+#clear{font-size:13px;text-decoration:underline}#state,footer,small,.muted{color:#496471;font-size:12px}#state{margin:5px 0}
+h2{font-size:19px;margin:13px 0 2px}.notice{font-size:13px;margin:2px 0 9px;color:#764913}
+.row{width:100%;background:white;display:block;text-align:left;padding:11px 12px;border:1px solid #dae7eb;border-radius:15px;margin-bottom:7px}
+.row:hover{border-color:#499f98}.name{font-size:16px;font-weight:700;letter-spacing:-.4px;overflow-wrap:anywhere}
+.score{color:#075749;background:#d9f6ec;padding:4px 7px;font-size:13px;border-radius:8px;white-space:nowrap;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.grid span{font-size:12px;color:#526b77}.grid b{display:block;font-size:16px;color:#103444}.grid .warn{color:#ab4e17}
+a{color:#08685d;font-weight:600}footer{margin:18px 0 40px}dialog{width:min(96%,540px);max-height:92dvh;border:0;padding:0;border-radius:24px;color:inherit;background:#edf4f8;overscroll-behavior:contain}
+dialog::backdrop{background:#062333a8}body:has(dialog[open]){overflow:hidden}
+.hero{background:linear-gradient(145deg,#103444,#22647d);color:white;padding:18px}
+.hero h2{margin:4px 0;font-size:22px}.hero strong{font-size:46px;font-weight:400}.hero small{color:#ddf9ff}
+#close{background:#ffffff26;min-width:42px;height:42px;font-size:25px;float:right;margin-left:6px}
+.box{margin:10px;padding:13px;background:white;border-radius:16px;font-size:14px}
+h3{margin:0 0 9px;font-size:15px}.hourly{display:flex;overflow:auto;gap:7px;padding:6px 0}.hourly div{text-align:center;min-width:65px;background:#edf6fa;padding:8px 2px;border-radius:10px;font-size:12px}.hourly b{display:block;font-size:16px;margin:5px 0}
+.aval{display:block;margin-top:3px;color:#764913}.line{padding:5px 0;border-bottom:1px solid #edf4f8}.line span{flex:1}meter{width:22%;accent-color:#087468}
+@media(max-width:365px){.grid b{font-size:14px}.row{padding:9px}.name{font-size:15px}}
+</style>
+<header><div><img src="peak.svg" alt=""><h1>Gdzie śnieg?</h1>
+<div id="days" role="group" aria-label="Dzień wyjazdu"></div>
+<nav><button>Razem</button><button>Zjazdowe</button><button>Skitury</button></nav></div></header>
+<main><details id="filters"><summary id="filterTitle">Dojazd</summary>
+<div class="flex"><label>Wyjazd z<input id="start" value="Węgrzce Wielkie"></label><label>Limit (min)<input type="number" min="1" id="limit" placeholder="Dowolny"></label><button id="clear">Bez limitu</button></div>
+<small>Czas jazdy wpiszesz w szczegółach miejsca.</small></details>
+<p id="state" role="status">Pobieram prognozę…</p>
+<div id="list"></div>
+<footer>Model <a href="https://open-meteo.com/">Open-Meteo (CC BY 4.0)</a> • Czas polski. Punkty i wysokości orientacyjne. Opad śniegu za 24 h do 9:00, pokrywa i temperatura o 9:00, maksymalne porywy od 9:00 do 15:00. Punkty porównuj tylko w obrębie jednej grupy. Dotknij miejsca, aby sprawdzić wynik.</footer></main>
+<dialog id="detail" aria-labelledby="placeName"></dialog>
+<script src="app.js"></script></html>

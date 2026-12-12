@@ -1,0 +1,92 @@
+# Aplikacja śniegowa PL / SK / CZ (projekt prywatny)
+
+Karta projektu (źródło prawdy o celu, zakresie i etapach): Notion, PRIVATE / PROJECTS / "Project - Gdzie śnieg (PL/SK/CZ)", wersja z 12.12.2026. Sprinty i backlog: Notion Tasks, projekt Gdzie śnieg. Research rynku i danych: docs/research/. Start: 11.12.2026; MVP ok. 18.12.2026.
+
+Ten plik to kontekst projektu dla Claude Code. Umieść go w głównym folderze projektu.
+
+## O mnie i sposobie pracy
+- Mam na imię Pablo. Nie jestem programistą: prowadź mnie krok po kroku i tłumacz zwięźle.
+- Instrukcje: najpierw plan ogólny, potem kroki szczegółowe.
+- Zanim zarekomendujesz rozwiązanie, zadaj pytania.
+- W polskich tekstach nie używaj pauz ani półpauz (tylko krótki dywiz, przecinki, dwukropki, nawiasy).
+
+## Cel
+Aplikacja na własny użytek pokazująca warunki śniegowe dla skitur i nart zjazdowych
+w Polsce, na Słowacji i w Czechach. Nie tylko Tatry: wszystkie góry w tych krajach
+(Karkonosze/Krkonoše, Beskidy, Bieszczady, Fatra, Niżne Tatry, Jeseníky, Šumava itd.).
+
+## Produkt i zakres MVP (ustalenia 12.12.2026)
+Główny ekran odpowiada na pytanie „Gdzie i kiedy warto jechać w ciągu najbliższych 72 godzin?”. Ranking dla wybranego dnia, po kliknięciu dashboard miejsca. Horyzont rozszerzalny do 7 dni.
+- Zjazdowe: celem jest katalog wszystkich ośrodków w PL, SK i CZ, także małych. Domyślnie bez limitu dojazdu. Oddzielać pokrywę modelowaną, pomiar i raport ośrodka. Pokazać świeży śnieg, prognozę i dostępność tras, gdy potwierdzona.
+- Skitury: wszystkie typy terenu i pasma w trzech krajach, od leśnych po wysokogórskie. Preset „Jeden dzień” do 120 minut samochodem. Widok „Wszystkie” na dłuższe wyjazdy. Pokazać śnieg, prognozę, profil trasy, ekspozycję, nachylenie i osobno oficjalny komunikat lawinowy z okresem ważności i linkiem. Rozróżniać brak zasięgu, komunikat wygasły i błąd pobrania. Ranking nie ocenia bezpieczeństwa.
+- Obie zakładki: dowolny limit czasu lub brak limitu. Start konfigurowalny, domyślnie Węgrzce Wielkie. Preferencje lokalnie, bez adresu domowego w publikowanych plikach. Dojazd liczony do parkingu lub startu trasy. Nieznany czas pokazywać osobno przy aktywnym limicie.
+- Każda wartość ma źródło, czas i rodzaj danych. Brak danych nie jest zerem. Miejsca bez danych pozostają dostępne w katalogu.
+- Wagi do testów (procenty, kolejno skitury/zjazdowe): świeży śnieg 30/20, pokrywa 25/15, temperatura 10/15, wiatr 15/10, widoczność 5/15, dojazd 15/10, dostępność tras 0/15. Przetestować wyłączenie wpływu dojazdu w widoku bez limitu.
+- MVP: wydzielić reguły alertów. Kolejna iteracja: push dla opadów, warunków weekendowych i nowych komunikatów. Mapa i dowolny punkt później.
+
+## Decyzje (12.12.2026)
+1. Budowa: krok po kroku z Claude Code.
+2. Miejsca: katalog niezależny od filtrów. Pięć miejsc do testu integracji, bez ograniczania docelowego katalogu.
+3. Pokrywa w ośrodkach: na start model pogodowy + najbliższa stacja. Przez 2-3 tygodnie
+   porównujemy model z raportami ośrodków (ze stron ośrodków) w 4-5 miejscach.
+   Równolegle pytam Skiresort.info o cenę feedu XML. Jeśli brak istotnej różnicy, rezygnujemy z feedu.
+4. Forma: aplikacja webowa (PWA) zamiast natywnej. Bez konta Apple Developer i bez Maca.
+   Instalacja na iPhonie: Safari > Udostępnij > Do ekranu początkowego.
+   Web push działa od iOS 16.4 dla PWA dodanych do ekranu początkowego.
+
+5. Prywatna PWA z możliwością późniejszego udostępnienia. Przed komercjalizacją sprawdzić popyt, skłonność do płacenia, koszty, licencje i próg rentowności.
+
+## Architektura proponowana do testów
+- Repozytorium na GitHub (konto prywatne).
+- GitHub Actions raz dziennie uruchamia skrypt (Python), który pobiera dane i zapisuje `data.json` (decyzja 12.12.2026; częściej później, jeśli będzie potrzebne).
+- Statyczna strona (PWA) czyta `data.json` i wyświetla dwie zakładki.
+- Hosting: Cloudflare Pages (darmowy, działa też z prywatnym repo).
+- Nachylenie i ekspozycja: liczone jednorazowo z modelu terenu dla odcinków tras skiturowych
+  i zapisane w pliku z listą miejsc.
+
+## Źródła danych
+| Funkcja | Źródło | Uwagi |
+|---|---|---|
+| Prognoza, świeży opad, pokrywa (model) | Open-Meteo `https://api.open-meteo.com/v1/forecast` (zmienne m.in. `snowfall`, `snow_depth`) | Darmowe niekomercyjnie, CC BY 4.0, limit ok. 10 000 zapytań/dzień |
+| Alternatywna prognoza | MET Norway `https://api.met.no` | CC BY 4.0, wymaga nagłówka User-Agent z identyfikacją |
+| Stacje PL | IMGW `https://danepubliczne.imgw.pl/api/data/synop` | Bez klucza, JSON. NIEZWERYFIKOWANE: czy podaje grubość pokrywy |
+| Stacje CZ | ČHMÚ `https://opendata.chmi.cz` | Pola śniegu SCE, SVH, SCEdif (dzienne), SCEa/SVHa (10-min). Licencja do sprawdzenia |
+| Stacje SK | SHMÚ `https://opendata.shmu.sk` | Otwarte od 06.2025. Licencja do sprawdzenia |
+| Lawiny SK | EAWS JSON `https://static.avalanche.report/eaws_bulletins/{data}/{data}-SK.json` | Format zgodny z CAAML v6, regiony SK-01..SK-08 |
+| Lawiny PL | EAWS JSON `{data}-PL.json` (GOPR: PL-01 Karkonosze, PL-02 Babia Góra, PL-03 Bieszczady) | Sprawdzone 12.12.2026. TOPR (Tatry) nie ma w archiwum EAWS: w aplikacji link do https://lawiny.topr.pl (region `manual`) |
+| Lawiny CZ | EAWS JSON `{data}-CZ.json` (Horská služba: CZ-04 Krkonoše, CZ-06 Jeseníky) | Sprawdzone 12.12.2026 |
+| Teren (nachylenie, ekspozycja) | Copernicus DEM GLO-30 (30 m, darmowy) | Liczone raz |
+| Stan ośrodków (opcjonalnie) | Feed XML Skiresort.info | Płatny, cena niepubliczna |
+
+Brak publicznego API: TOPR, Horská služba ČR, Holiday Info (raporty ośrodków CZ/SK).
+Komunikatów lawinowych nie ma dla części gór (np. Beskidy, Šumava): wtedy aplikacja pokazuje „brak komunikatu”.
+
+## Co już istnieje na rynku (skrót z researchu)
+Żadna aplikacja na iOS nie łączy dla PL/SK/CZ śniegu, lawin i prognozy w jednym miejscu.
+- SnowSafe: komunikaty lawinowe PL/SK/CZ, push przy progu, warstwa nachylenia.
+- Avarisk: komunikaty TOPR, SK i Alpy, push w Premium, bez Czech.
+- Snow-Forecast: alerty świeżego śniegu dla ośrodków SK/CZ (dane z modelu).
+- Windy: alert świeżego śniegu dla dowolnego punktu (model).
+- HZS (SK), Záchranka (CZ): oficjalne aplikacje ratownicze z komunikatami lawinowymi.
+- Mapy.com: dobra mapa zimowa CZ/SK, bez warstwy nachylenia.
+- WebCameraSKI (PL), Gopass (SK): stan wyciągów.
+Luka: jeden ekran śnieg + lawiny + prognoza; alerty świeżego śniegu dla polskich ośrodków;
+alert łączący warunki śniegowe i lawinowe.
+
+## Koszty i praca agentów
+- Proponowany budżet początkowy: 0 zł dodatkowych opłat. Oddzielić zużycie abonamentów od kosztów API, hostingu, automatyzacji i routingu. Bez płatnych integracji do decyzji właściciela.
+- Przed automatyzacją wdrożyć licznik zużycia dziennego i miesięcznego, prognozę na koniec miesiąca, ostrzeżenia 70/90% i blokadę przed przekroczeniem limitu. Jeśli brak telemetrii, oznaczyć koszt jako nieznany. Przy wstrzymaniu pobierania oznaczyć wiek danych.
+- Role eksperymentalne: research, integracje, frontend, QA, niezależny przegląd. Mierzyć koszt i rezultat zadania. Ranking, pobieranie i alerty realizować zwykłym kodem bez cyklicznych wywołań LLM.
+
+## Testy
+- Python: `python3 -m unittest discover -s tests`
+- JavaScript (funkcje rankingu i komunikatów): `node tests/run_js.js`
+- `places.json`: 9. pole to region EAWS (np. `SK-05`), `manual` (komunikat tylko na stronie źródła) albo `null` (brak komunikatu dla rejonu).
+
+## Sprint 0 i kolejność prac
+- [ ] 1. Sprawdzić katalog https://openskidata.org/ (CSV/GeoJSON, automatyczne pobranie najwyżej raz dziennie). Policzyć ośrodki zjazdowe dla PL/SK/CZ, duplikaty, braki i statusy. Zweryfikować kompletność względem drugiego źródła i warunki atrybucji. Status katalogowy nie potwierdza otwarcia dziś.
+- [ ] 2. Osobno zinwentaryzować rejony i starty skiturowe. Zweryfikować źródła tras, ograniczenia i czas dojazdu. Sprawdzić zmianę punktu startowego.
+- [ ] 3. Zweryfikować IMGW, ČHMÚ, SHMÚ, komunikaty PL/SK/CZ i limity https://open-meteo.com/en/pricing. Porównać koszt pełnego odświeżania z rzadszym pobieraniem dla całego katalogu i częstszym dla wybranych miejsc.
+- [ ] 4. Przetestować pięć miejsc obejmujących trzy kraje i oba tryby. Rozpocząć porównanie raportów ośrodków z pomiarami i modelem przez 2-3 tygodnie.
+- [ ] 5. Zbudować i sprawdzić licznik kosztów, testy braków danych, ważności komunikatów, filtrów i rankingu.
+- [ ] 6. Prototyp PWA, test na iPhonie, repozytorium prywatne, kontrola dostępu do strony, automatyzacja i wdrożenie.

@@ -2,7 +2,8 @@
 
 Usage: python scripts/build_places.py [--no-network]
 Inputs:  data/catalog/resorts_osd.json (from catalog.py), data/tours.json (curated, hand-edited)
-Row: [name, country, lat, lon, elevation m, driving destination, url, 'Zjazdowe'|'Skitury', avalanche region]
+Row: [name, country, lat, lon, elevation m, driving destination, url, 'Zjazdowe'|'Skitury', avalanche region, shown]
+shown: 1 = in rankings and map (named, 2+ lifts; all touring areas), 0 = catalog search only
 """
 import json, math, re, sys, unicodedata
 from pathlib import Path
@@ -63,7 +64,7 @@ def build(resorts, tours):
     for r in merge([r for r in resorts if downhill(r)]):
         lat, lon = r['center']
         url = (r['websites'] or [None])[0] or 'https://openskimap.org/?obj=' + r['id']
-        out.append([name(r), r['country'], lat, lon, elevation(r), f'{lat},{lon}', url, 'Zjazdowe', None])
+        out.append([name(r), r['country'], lat, lon, elevation(r), f'{lat},{lon}', url, 'Zjazdowe', None, int(bool(r['name']) and r['lift_count'] >= 2)])
     named = [p for p in out if not p[0].startswith('Wyciąg')]
     for p in out:  # unnamed lifts take the nearest named resort's name, if close
         if p[0].startswith('Wyciąg') and named:
@@ -78,7 +79,7 @@ def build(resorts, tours):
             seen[p[0]] = seen.get(p[0], 0) + 1
             p[0] = f'{p[0]} ({seen[p[0]]})'
     out.sort(key=lambda p: (p[1], p[0]))
-    return out + tours
+    return out + [t + [1] if len(t) == 9 else t for t in tours]
 
 if __name__ == '__main__':
     resorts = json.loads((ROOT/'data/catalog/resorts_osd.json').read_text())
@@ -86,5 +87,5 @@ if __name__ == '__main__':
     rows = build(resorts, tours)
     if '--no-network' not in sys.argv: fill_elevations(rows)
     (ROOT/'public/places.json').write_text('[\n' + ',\n'.join(json.dumps(p, ensure_ascii=False, separators=(',', ':')) for p in rows) + '\n]\n')
-    print(len(rows), 'places:', sum(p[7] == 'Zjazdowe' for p in rows), 'resorts,', sum(p[7] == 'Skitury' for p in rows), 'touring;',
+    print(len(rows), 'places:', sum(p[7] == 'Zjazdowe' for p in rows), 'resorts,', sum(p[7] == 'Skitury' for p in rows), 'touring;', sum(p[9] for p in rows if p[7] == 'Zjazdowe'), 'resorts shown;',
           sum(p[4] is None for p in rows), 'without elevation')

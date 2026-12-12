@@ -14,7 +14,7 @@ let places=[],data=null,message='';
 const memory=new Map();
 const read=k=>{if(memory.has(k))return memory.get(k);try{return localStorage.getItem('gs:'+k)}catch{return null}};
 const write=(k,v)=>{memory.set(k,String(v));try{localStorage.setItem('gs:'+k,v)}catch{}};
-const ui={view:read('view')||'odp',mode:read('mode')||'Zjazdowe',win:'72',met:'fresh',cell:null,mapDay:1,mapSel:null,mapAll:true};
+const ui={view:read('view')||'odp',mode:read('mode')||'Zjazdowe',win:'72',met:'fresh',cell:null,mapDay:1,mapSel:null,mapAll:true,rows:30,mapView:null};
 originInput.value=read('start')||originInput.value;
 function metrics(row,date,tour){
  const h=row?.hourly, i=h?.time.indexOf(date+'T09:00');
@@ -78,7 +78,7 @@ function entries(type){
  return places.map((p,i)=>{
   const key=originInput.value.trim()+'|'+p[0],mins=Number(read(key))||null;
   return {p,i,key,mins,tour,ms:dates.map(d=>metrics(data?.rows[i],d,tour))};
- }).filter(x=>x.p[7]===type&&(!x.mins||x.mins<=max)).map(x=>Object.assign(x,{unknown:max!==Infinity&&!x.mins}));
+ }).filter(x=>x.p[7]===type&&x.p[9]!==0&&(!x.mins||x.mins<=max)).map(x=>Object.assign(x,{unknown:max!==Infinity&&!x.mins}));
 }
 // Best place-and-day pairs for the chosen window. Places with unknown travel time and missing data are left out.
 function bestPairs(list,days){
@@ -94,9 +94,10 @@ function avChip(e,di){
 const pill=(label,on,attr)=>'<button '+attr+' aria-pressed="'+on+'">'+label+'</button>';
 function hiddenNote(list,all){
  const unknown=all.filter(e=>e.unknown),none=all.filter(e=>!e.unknown&&e.ms.slice(0,3).every(m=>!m));
+ const names=xs=>xs.slice(0,8).map(e=>'<a href="#" data-open="'+e.i+'">'+esc(e.p[0])+'</a>').join(', ')+(xs.length>8?' i '+(xs.length-8)+' innych':'');
  let s='';
- if(unknown.length)s+='<p class="note">Bez czasu dojazdu, poza rankingiem: '+unknown.map(e=>'<a href="#" data-open="'+e.i+'">'+esc(e.p[0])+'</a>').join(', ')+'. Wpisz czas w szczegółach miejsca.</p>';
- if(none.length)s+='<p class="note">Brak pełnej prognozy: '+none.map(e=>'<a href="#" data-open="'+e.i+'">'+esc(e.p[0])+'</a>').join(', ')+'.</p>';
+ if(unknown.length)s+='<p class="note">Bez czasu dojazdu, poza rankingiem ('+unknown.length+'): '+names(unknown)+'. Wpisz czas w szczegółach miejsca.</p>';
+ if(none.length)s+='<p class="note">Brak pełnej prognozy ('+none.length+'): '+names(none)+'.</p>';
  return s;
 }
 function renderOdp(){
@@ -138,7 +139,7 @@ function facts(m){
 function renderTydz(){
  const M=MET[ui.met],all=entries(ui.mode);
  const best=e=>Math.max(-1,...e.ms.slice(0,3).map(m=>m?m.score:-1));
- const list=all.slice().sort((a,b)=>best(b)-best(a));
+ const sorted=all.slice().sort((a,b)=>best(b)-best(a)),list=sorted.slice(0,ui.rows);
  if(!list.length)return '<p>Brak miejsc w limicie.</p>';
  const sel=ui.cell&&list.some(e=>e.i===ui.cell[0])?ui.cell:[list[0].i,1];
  let s='<div class="pills">'+Object.entries(MET).map(([k,o])=>pill(o.l,ui.met===k,'data-met="'+k+'"')).join('')+'</div>';
@@ -151,7 +152,7 @@ function renderTydz(){
    const x=m[M.k],L=level(x,M.th);
    return '<button class="cell'+(di>=3?' pre-h':'')+(on?' sel':'')+'" data-cell="'+e.i+','+di+'" style="background-color:'+PAL[L]+';color:'+(L>=3?'#fff':'#121A21')+'" aria-label="'+esc(e.p[0])+', '+dayLong(dates[di])+': '+M.fmt(x)+' '+M.u+'">'+M.fmt(x)+'</button>'}).join('');
  }
- s+='</div><div class="legend">'+PAL.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i===0?'<'+M.th[0]:M.th[i-1]+'+')+'</span>').join('')+'<span><i class="pre-h" style="background-color:#8DBDE8"></i>wstępna</span><span><i class="na"></i>brak danych</span></div>';
+ s+='</div>'+(sorted.length>list.length?'<p><button class="btn" data-more="1">Pokaż kolejne 30 (z '+sorted.length+')</button></p>':'')+'<div class="legend">'+PAL.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i===0?'<'+M.th[0]:M.th[i-1]+'+')+'</span>').join('')+'<span><i class="pre-h" style="background-color:#8DBDE8"></i>wstępna</span><span><i class="na"></i>brak danych</span></div>';
  const e=list.find(x=>x.i===sel[0]),di=sel[1],m=e.ms[di];
  day.value=dates[di];
  s+='<div class="card"><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(dates[di])).toUpperCase()+(di>=3?' · PROGNOZA WSTĘPNA':'')+'</div><div style="font-size:22px;font-weight:700;letter-spacing:-.5px">'+esc(e.p[0])+'</div>'+
@@ -159,8 +160,7 @@ function renderTydz(){
  if(e.tour)s+=avalancheBox(e.p);
  return s+'<p class="note">Dotknij komórki, aby zobaczyć szczegóły. Kolor nie ocenia bezpieczeństwa. Pole „brak” to brak danych, nie zero.</p>';
 }
-// Approximate PL/SK border (lon, lat), drawn only as orientation.
-const BORDER=[[18.85,49.52],[19.0,49.4],[19.2,49.41],[19.35,49.5],[19.47,49.6],[19.53,49.575],[19.67,49.42],[19.8,49.37],[19.79,49.27],[19.88,49.2],[20.0,49.2],[20.09,49.18],[20.13,49.25],[20.19,49.32],[20.31,49.4],[20.4,49.41],[20.49,49.42],[20.6,49.39],[20.75,49.42],[20.9,49.3],[21.1,49.37],[21.3,49.44],[21.6,49.43],[21.85,49.38],[22.05,49.21],[22.4,49.1],[22.56,49.08]];
+let lmap=null;
 function renderMapa(){
  const types=ui.mapAll?['Zjazdowe','Skitury']:[ui.mode];
  const all=types.flatMap(entries);
@@ -168,33 +168,33 @@ function renderMapa(){
  let s='<div class="pills days">'+dates.map((d,i)=>'<button data-mday="'+i+'" aria-pressed="'+(i===di)+'" class="'+(i>=3?'pre':'')+'" aria-label="'+dayLong(d)+'">'+dayShort(d,i)+'<b>'+d.slice(-2)+'</b></button>').join('')+'</div>';
  s+='<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0"><input type="checkbox" id="mapAll" style="width:20px;height:20px" '+(ui.mapAll?'checked':'')+'> Pokaż ośrodki i skitury razem</label>';
  if(!all.length)return s+'<p>Brak miejsc w limicie.</p>';
- const main=all.filter(e=>e.p[3]>=18),west=all.filter(e=>e.p[3]<18);
  const top=all.slice().sort((a,b)=>(b.ms[di]?.fresh??-1)-(a.ms[di]?.fresh??-1))[0];
  const sel=all.find(e=>e.i===ui.mapSel)||top;
- const dot=(e,cls,style)=>{const m=e.ms[di],x=m?m.fresh:null,L=m?level(x,[0.5,2,5,10]):0,d=Math.round(30+(m?Math.min(26,x*2):0));
-  return '<button class="pt '+cls+(e===sel?' sel':'')+'" data-msel="'+e.i+'" style="'+style(d)+'" aria-label="'+esc(e.p[0])+': '+(m?f1(x)+' cm świeżego śniegu':'brak danych')+'"><i style="width:'+d+'px;height:'+d+'px;border-radius:'+(e.tour?'9px':'50%')+';background:'+(m?PAL[L]:'#D9DDD8')+';color:'+(L>=3?'#fff':'#121A21')+'">'+(m?(x<10?f1(x):Math.round(x)):'?')+'</i><span>'+esc(e.p[0].split(' • ')[0])+'</span></button>'};
- if(main.length){
-  const W=Math.max(300,Math.min(560,view.clientWidth-24)),lons=main.map(e=>e.p[3]),lats=main.map(e=>e.p[2]);
-  const k=Math.cos(49.5*Math.PI/180),pad=0.12;
-  let x0=Math.min(...lons)-pad,x1=Math.max(...lons)+pad,y0=Math.min(...lats)-pad,y1=Math.max(...lats)+pad;
-  if((x1-x0)<0.8){const c=(x0+x1)/2;x0=c-0.4;x1=c+0.4}
-  const sc=(W-60)/((x1-x0)*k),H=Math.max(320,Math.min(560,(y1-y0)*sc+60));
-  const P=(lon,lat)=>[30+(lon-x0)*k*sc,H/2-((lat-(y0+y1)/2)*sc)];
-  const pts=main.map(e=>({e,xy:P(e.p[3],e.p[2])}));
-  for(let n=0;n<40;n++)for(const a of pts)for(const b of pts)if(a!==b){const dx=b.xy[0]-a.xy[0],dy=b.xy[1]-a.xy[1],d=Math.hypot(dx,dy)||1;if(d<34){const f=(34-d)/2;a.xy[0]-=dx/d*f;a.xy[1]-=dy/d*f;b.xy[0]+=dx/d*f;b.xy[1]+=dy/d*f}}
-  const line=BORDER.map(([lo,la])=>P(lo,la).map(Math.round).join(',')).join(' ');
-  const lab=(t,lo,la)=>{const [x,y]=P(lo,la);return x>0&&x<W-60&&y>10&&y<H-20?'<div class="lab" style="left:'+x+'px;top:'+y+'px">'+t+'</div>':''};
-  s+='<div id="map" style="height:'+H+'px"><svg width="'+W+'" height="'+H+'" aria-hidden="true"><polyline points="'+line+'" fill="none" stroke="#9AA6AE" stroke-width="1.5" stroke-dasharray="5 4"/></svg>'+
-   lab('POLSKA',x0+0.05,y1-0.05)+lab('SŁOWACJA',(x0+x1)/2-0.15,y0+0.06)+
-   pts.map(({e,xy})=>{const left=xy[0]>W*0.72;return dot(e,left?'l':'',d=>'top:'+(xy[1]-d/2)+'px;'+(left?'right:'+(W-xy[0]-d/2):'left:'+(xy[0]-d/2))+'px')}).join('')+'</div>';
- }
- if(west.length)s+='<div class="kicker">Karkonosze i Sudety (poza mapą, na zachodzie)</div><div style="display:flex;gap:14px;flex-wrap:wrap">'+west.map(e=>dot(e,'',()=>'position:relative')).join('')+'</div>';
- s+='<div class="legend"><span><i style="border-radius:50%;background:#8DBDE8"></i>ośrodek</span><span><i style="background:#8DBDE8"></i>skitury</span><span>Liczba i kolor: świeży śnieg w cm (24 h do 9:00). Granica i położenie orientacyjne.</span></div>';
+ s+='<div id="map" style="height:min(62vh,520px)"></div>';
+ s+='<div class="legend">'+PAL.map((c,i)=>'<span><i style="border-radius:50%;background:'+c+'"></i>'+(i===0?'<0,5':[0.5,2,5,10][i-1]+'+')+' cm</span>').join('')+'<span><i style="background:#8DBDE8"></i>skitury</span><span>Świeży śnieg w 24 h do 9:00. Dotknij punktu.</span></div>';
  const m=sel.ms[di];
  s+='<div class="card"><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(dates[di])).toUpperCase()+(di>=3?' · PROGNOZA WSTĘPNA':'')+'</div><div style="font-size:22px;font-weight:700;letter-spacing:-.5px">'+esc(sel.p[0])+'</div><div class="small">'+(sel.tour?'Skitury':'Ośrodek')+' · '+sel.p[1]+' · '+sel.p[4]+' m</div>'+
   (m?facts(m):'<p class="note">Brak pełnej prognozy na ten dzień.</p>')+'<button class="btn" data-open="'+sel.i+'" data-day="'+di+'">Szczegóły</button></div>';
  s+=sel.tour?avalancheBox(sel.p):'<div class="warnbox note">Otwarcie tras: brak potwierdzenia, sprawdź u operatora.</div>';
+ setTimeout(()=>drawMap(all,di,sel));
  return s+hiddenNote(all,all);
+}
+function drawMap(all,di,sel){
+ const box=el('map');if(!box)return;
+ if(!window.L){box.innerHTML='<p class="note" style="padding:12px">Mapa niedostępna bez internetu.</p>';return}
+ if(lmap){ui.mapView=[lmap.getCenter(),lmap.getZoom()];lmap.remove()}
+ lmap=L.map(box,{zoomSnap:0.5,attributionControl:true});
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:15,attribution:'© OpenStreetMap'}).addTo(lmap);
+ const pts=[];
+ for(const e of all){
+  const m=e.ms[di],x=m?m.fresh:null,L0=m?level(x,[0.5,2,5,10]):0,r=m?4+Math.min(6,x/2):4,ll=[e.p[2],e.p[3]];pts.push(ll);
+  const mk=e.tour?L.marker(ll,{icon:L.divIcon({className:'tourpin',html:'<i style="background:'+(m?PAL[L0]:'#D9DDD8')+'"></i>',iconSize:[18,18]})}):
+   L.circleMarker(ll,{radius:r,color:e===sel?'#E8590C':'#fff',weight:e===sel?3:1,fillColor:m?PAL[L0]:'#D9DDD8',fillOpacity:.95});
+  mk.bindTooltip(esc(e.p[0])+' · '+(m?f1(x)+' cm':'brak danych'));
+  mk.on('click',()=>{ui.mapSel=e.i;render()});
+  mk.addTo(lmap);
+ }
+ if(ui.mapView)lmap.setView(ui.mapView[0],ui.mapView[1]);else lmap.fitBounds(pts,{padding:[20,20]});
 }
 function showPlace(i,di){
  const p=places[i],tour=p[7]==='Skitury',dialog=el('detail'),h=data?.rows[i]?.hourly;
@@ -227,10 +227,19 @@ function render(){
   '<footer>Model <a href="https://open-meteo.com/">Open-Meteo (CC BY 4.0)</a>, komunikaty lawinowe EAWS. Czas polski. Punkty i wysokości orientacyjne. Wynik porównuje tylko warunki w obrębie jednej grupy i nie ocenia bezpieczeństwa. Dni od czwartego to prognoza wstępna.</footer>';
  const all=el('mapAll');if(all)all.onchange=()=>{ui.mapAll=all.checked;render()};
 }
+const q=el('q'),hits=el('hits');
+q.oninput=()=>{
+ const n=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ł/g,'l'),t=n(q.value.trim());
+ if(t.length<2){hits.innerHTML='';return}
+ const found=places.map((p,i)=>({p,i})).filter(x=>n(x.p[0]).includes(t)).slice(0,12);
+ hits.innerHTML=found.length?found.map(x=>'<button class="alt" data-open="'+x.i+'"><span><b style="font-weight:600">'+esc(x.p[0])+'</b><br><span class="small">'+(x.p[7]==='Skitury'?'Skitury':'Ośrodek')+' · '+x.p[1]+' · '+x.p[4]+' m'+(x.p[9]===0?' · tylko w katalogu':'')+'</span></span><b>›</b></button>').join(''):'<p class="note">Brak w katalogu.</p>';
+};
+hits.addEventListener('click',ev=>{const t=ev.target.closest('[data-open]');if(t)showPlace(Number(t.dataset.open),0)});
 view.addEventListener('click',ev=>{
- const t=ev.target.closest('[data-win],[data-met],[data-cell],[data-mday],[data-msel],[data-open]');if(!t)return;
+ const t=ev.target.closest('[data-win],[data-met],[data-cell],[data-mday],[data-msel],[data-open],[data-more]');if(!t)return;
  const d=t.dataset;
  if(d.open!==undefined){ev.preventDefault();showPlace(Number(d.open),d.day!==undefined?Number(d.day):ui.view==='mapa'?ui.mapDay:0);return}
+ if(d.more)ui.rows+=30;
  if(d.win!==undefined)ui.win=d.win;
  if(d.met)ui.met=d.met;
  if(d.cell)ui.cell=d.cell.split(',').map(Number);
@@ -244,7 +253,6 @@ originInput.onchange=()=>{write('start',originInput.value);render()};
 limit.onchange=()=>{write(ui.mode,limit.value);render()};
 el('clear').onclick=()=>{limit.value='';limit.onchange()};
 limit.value=read(ui.mode)??'';
-addEventListener('resize',()=>{if(ui.view==='mapa')render()});
 window.addEventListener('pageshow',()=>{if(new Date().toLocaleDateString('sv-SE',{timeZone:tz})!==today)location.reload()});
 async function get(url){
  const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});

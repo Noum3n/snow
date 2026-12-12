@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'all = OpenSkiData + OSM; tours = only OSM ski-touring routes'
+        description: 'all = OpenSkiData + OSM; tours = only OSM ski-touring routes; preview = places + forecast from the last import'
         default: all
 permissions:
   contents: write
 jobs:
   import:
+    if: inputs.mode != 'preview'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,3 +29,25 @@ jobs:
           git add data/catalog public/places.json
           git commit -m "Catalog import $(date -u +%F)" || true
           git push -f origin HEAD
+  preview:
+    if: inputs.mode == 'preview'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Catalog from branch "catalog"
+        run: |
+          git fetch --depth=1 origin catalog
+          git checkout FETCH_HEAD -- data/catalog/resorts_osd.json
+      - run: python scripts/build_places.py
+      - run: python forecast.py
+      - name: Push to branch preview-data
+        run: |
+          git config user.name 'github-actions'
+          git config user.email 'github-actions@users.noreply.github.com'
+          git checkout -B preview-data
+          git add -f public/places.json public/data.json
+          git commit -m "Preview $(date -u +%F)"
+          git push -f origin preview-data

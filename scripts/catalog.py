@@ -5,7 +5,7 @@ Writes data/catalog/:
   skitour_osm.json  ski-touring routes (piste:type=skitour) from OpenStreetMap via Overpass (ODbL)
   report.md         counts, statuses, gaps and likely duplicates for review
 """
-import json, math, re, sys, unicodedata
+import json, math, re, sys, time, unicodedata
 from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen, Request
@@ -45,42 +45,57 @@ def norm(s):
 def in_bbox(c):
     return c and BBOX[0] <= c[0] <= BBOX[2] and BBOX[1] <= c[1] <= BBOX[3]
 
-def resorts():
+def download_osd():
+    """Full properties of ski areas inside BBOX, saved so re-processing needs no new download."""
     with urlopen(Request(OSD, headers=UA), timeout=600) as f:
         doc = json.load(f)
-    out, sample = [], None
+    keep = []
     for ft in doc['features']:
-        p = ft.get('properties') or {}
-        loc = p.get('location') or {}
-        country = loc.get('iso3166_1Alpha2')
         c = center(ft.get('geometry'))
-        if country not in COUNTRIES and not (country is None and in_bbox(c)):
+        if in_bbox(c):
+            keep.append(dict(ft.get('properties') or {}, _center=c))
+    (OUT / 'osd_bbox.json').write_text(json.dumps(keep, ensure_ascii=False))
+    return keep
+
+def resorts(raw):
+    out = []
+    for p in raw:
+        places = p.get('places') or []
+        cs = [x.get('iso3166_1Alpha2') for x in places]
+        country = next((c for c in cs if c in COUNTRIES), None)
+        if not country:
             continue
-        sample = sample or p
+        en = ((places[cs.index(country)].get('localized') or {}).get('en') or {})
         st = p.get('statistics') or {}
         runs, lifts = st.get('runs') or {}, st.get('lifts') or {}
         out.append(dict(
-            id=p.get('id'), name=p.get('name'), country=country, center=c,
-            region=((loc.get('localized') or {}).get('en') or {}).get('region'),
-            locality=((loc.get('localized') or {}).get('en') or {}).get('locality'),
-            status=p.get('status'), type=p.get('type'), activities=p.get('activities'),
-            websites=p.get('websites'), wikidata=p.get('wikidata_id'),
-            min_elev=runs.get('minElevation') or lifts.get('minElevation'),
-            max_elev=runs.get('maxElevation') or lifts.get('maxElevation'),
+            id=p.get('id'), name=p.get('name'), country=country, also=[c for c in cs if c != country] or None,
+            center=p['_center'], region=en.get('region'), locality=en.get('locality'),
+            status=p.get('status'), type=p.get('type'), activities=p.get('activities') or [],
+            websites=p.get('websites') or [], wikidata=p.get('wikidataID'),
+            min_elev=st.get('minElevation'), max_elev=st.get('maxElevation'),
             run_km={k: round(sum(d.get('lengthInKm', 0) for d in (v.get('byDifficulty') or {}).values()), 2)
                     for k, v in (runs.get('byActivity') or {}).items()},
             lift_count=sum(v.get('count', 0) for v in (lifts.get('byType') or {}).values()),
             sources=[s.get('type') for s in p.get('sources') or []]))
-    return out, sample
+    return out
 
 def skitour():
-    q = '''[out:json][timeout:300];
-area["ISO3166-1"~"^(PL|SK|CZ)$"][admin_level=2]->.a;
-(way["piste:type"="skitour"](area.a);relation["piste:type"="skitour"](area.a);
- relation["route"="ski"](area.a);node["piste:type"="skitour"](area.a););
+    b = '(%s,%s,51.2,%s)' % (BBOX[0], BBOX[1], BBOX[3])
+    q = f'''[out:json][timeout:240];
+(way["piste:type"="skitour"]{b};relation["piste:type"="skitour"]{b};
+ relation["route"="ski"]{b};node["piste:type"="skitour"]{b};);
 out center tags;'''
-    with urlopen(Request(OVERPASS, data=urlencode({'data': q}).encode(), headers=UA), timeout=400) as f:
-        els = json.load(f)['elements']
+    last = None
+    for url in (OVERPASS, 'https://overpass.private.coffee/api/interpreter', OVERPASS):
+        try:
+            with urlopen(Request(url, data=urlencode({'data': q}).encode(), headers=UA), timeout=300) as f:
+                els = json.load(f)['elements']
+            break
+        except Exception as e:
+            last = e; print('Overpass', url, e, file=sys.stderr); time.sleep(30)
+    else:
+        raise last
     out = []
     for e in els:
         t = e.get('tags', {})
@@ -105,13 +120,13 @@ def duplicates(rs):
 def report(rs, sample, tours):
     L = ['# Katalog: raport importu', '']
     L.append(f'OpenSkiData: {len(rs)} obiektów w PL/SK/CZ.')
-    for c in sorted(COUNTRIES | {None}, key=str):
+    for c in sorted(COUNTRIES):
         sub = [r for r in rs if r['country'] == c]
         if not sub: continue
         L.append(f'- {c}: {len(sub)}; status {dict(Counter(r["status"] for r in sub))}; '
                  f'aktywności {dict(Counter(a for r in sub for a in (r["activities"] or [])))}')
-    down = [r for r in rs if 'downhill' in (r['activities'] or [])]
-    L += ['', f'Zjazdowe (activity downhill): {len(down)}; operating: {sum(r["status"]=="operating" for r in down)}',
+    down = [r for r in rs if 'downhill' in r['activities'] or (not r['activities'] and r['lift_count'])]
+    L += ['', f'Zjazdowe (downhill albo wyciągi bez aktywności): {len(down)}; operating: {sum(r["status"]=="operating" for r in down)}',
           f'- bez nazwy: {sum(not r["name"] for r in down)}',
           f'- bez wysokości: {sum(not r["max_elev"] for r in down)}',
           f'- bez strony www: {sum(not r["websites"] for r in down)}',
@@ -127,7 +142,9 @@ def report(rs, sample, tours):
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    rs, sample = resorts()
+    raw = json.loads((OUT / 'osd_bbox.json').read_text()) if '--reuse' in sys.argv else download_osd()
+    sample = next((p for p in raw if p.get('places')), None)
+    rs = resorts(raw)
     rs.sort(key=lambda r: (r['country'] or '', r['name'] or ''))
     (OUT / 'resorts_osd.json').write_text(json.dumps(rs, ensure_ascii=False, indent=0))
     try:

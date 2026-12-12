@@ -7,3 +7,7 @@ for(const t of ['metrics.js','avalanche.js']){
  new Function("const tz='Europe/Warsaw';"+pure+fs.readFileSync(path.join(__dirname,t),'utf8'))();
  console.log('OK',t);
 }
+// View helpers (ranking pairs, colour levels, number format) used by the three tabs.
+const views=app.slice(app.indexOf('const PAL='),app.indexOf('function avChip('));
+new Function("const f1=x=>x.toFixed(1).replace('.',',');"+views+fs.readFileSync(path.join(__dirname,'views.js'),'utf8'))();
+console.log('OK views.js');

@@ -41,6 +41,7 @@ jobs:
         run: |
           git fetch --depth=1 origin catalog
           git checkout FETCH_HEAD -- data/catalog/resorts_osd.json
+      - run: python scripts/check_tours.py
       - run: python scripts/build_places.py
       - run: python forecast.py
       - name: Push to branch preview-data
@@ -48,6 +49,6 @@ jobs:
           git config user.name 'github-actions'
           git config user.email 'github-actions@users.noreply.github.com'
           git checkout -B preview-data
-          git add -f public/places.json public/data.json
+          git add -f public/places.json public/data.json data/catalog/tours_check.md
           git commit -m "Preview $(date -u +%F)"
           git push -f origin preview-data

@@ -100,7 +100,7 @@ def duplicates(rs):
             same = set(norm(a['name'])) & set(norm(b['name']))
             if d < 1.5 or (same and d < 8):
                 pairs.append((round(d, 2), a['name'], a['id'], b['name'], b['id']))
-    return sorted(pairs)
+    return sorted(pairs, key=lambda x: (x[0], str(x[1]), str(x[3])))
 
 def report(rs, sample, tours):
     L = ['# Katalog: raport importu', '']
@@ -135,5 +135,8 @@ if __name__ == '__main__':
     except Exception as e:
         print('Overpass failed:', e, file=sys.stderr); tours = []
     (OUT / 'skitour_osm.json').write_text(json.dumps(tours, ensure_ascii=False, indent=0))
-    (OUT / 'report.md').write_text(report(rs, sample, tours))
+    try:
+        (OUT / 'report.md').write_text(report(rs, sample, tours))
+    except Exception as e:
+        (OUT / 'report.md').write_text(f'Report failed: {e!r}\n'); raise
     print((OUT / 'report.md').read_text()[:4000])

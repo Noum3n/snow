@@ -143,7 +143,10 @@ def report(rs, sample, tours):
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     if '--tours-only' in sys.argv:
-        tours = skitour()
+        try:
+            tours = skitour()
+        except Exception as e:  # a public server being down is not our failure: no red run, no e-mail
+            print('Overpass unavailable, nothing changed:', e, file=sys.stderr); sys.exit()
         (OUT / 'skitour_osm.json').write_text(json.dumps(tours, ensure_ascii=False, indent=0))
         print(len(tours), 'touring objects'); sys.exit()
     raw = json.loads((OUT / 'osd_bbox.json').read_text()) if '--reuse' in sys.argv else download_osd()

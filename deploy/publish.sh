@@ -21,6 +21,9 @@ if [ "$mode" = locked ]; then
   echo "$cfg" > "$dst/public/config.js"
   rm -f "$dst/public/data.json" "$dst/public/places.json" "$dst/forecast.py" "$dst/usage.json" "$dst/tests/test_forecast.py" "$dst/.github/workflows/daily.yml"
   cp "$src"/deploy/pages.yml "$dst/.github/workflows/pages.yml"
+  # old preview address (and invite links made there) forwards to the main address
+  mkdir -p "$dst/public/preview"
+  printf '<!doctype html><meta charset="utf-8"><title>Gdzie śnieg?</title><script>location.replace("../"+location.search+location.hash)</script><a href="../">Gdzie śnieg?</a>\n' > "$dst/public/preview/index.html"
 else
   echo "$open_cfg" > "$dst/public/config.js"
   cp "$src"/public/places.json "$dst/public/"

@@ -272,6 +272,8 @@ el('clear').onclick=()=>{limit.value='';limit.onchange()};
 limit.value=read(ui.mode)??'';
 window.addEventListener('pageshow',()=>{if(new Date().toLocaleDateString('sv-SE',{timeZone:tz})!==today)location.reload()});
 async function get(url){
+ // wersja z logowaniem: prognoza i katalog z prywatnego magazynu Supabase (auth.js)
+ if(window.GS?.locked&&(url==='places.json'||url==='data.json'))return GS.file(url);
  const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!r.ok)throw Error(r.status);
  return r.json();
@@ -316,4 +318,4 @@ async function load(){
  if(av&&!x.avalanche)x.avalanche=av;
  data=x;message=(x===stale?'Dane nieaktualne, z ':'Dane z ')+new Date(x.at).toLocaleString('pl-PL',{timeZone:tz,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});render();
 }
-load().catch(()=>{message='Nie udało się pobrać danych. Sprawdź połączenie i odśwież stronę.';render()});
+(window.GS?GS.ready:Promise.resolve()).then(load).catch(()=>{message='Nie udało się pobrać danych. Sprawdź połączenie i odśwież stronę.';render()});

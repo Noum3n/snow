@@ -1,0 +1,47 @@
+# Wersja z logowaniem: codziennie pobiera prognozę i komunikaty lawinowe i wgrywa je do prywatnego
+# magazynu Supabase (tylko dla zalogowanych członków). Nic nie trafia na publiczną stronę ani do repo.
+# Sekrety tego repo (Settings > Secrets and variables > Actions): SUPABASE_URL, SUPABASE_SECRET_KEY.
+# Bez sekretów zadanie nic nie robi. Codzienne wgranie utrzymuje też darmowy projekt Supabase aktywnym.
+name: daily-supabase
+on:
+  schedule:
+    - cron: '9 4 * * *'    # główne:   05:09 Warszawa (zima)
+    - cron: '39 5 * * *'   # zapasowe: 06:39
+    - cron: '15 7 * * *'   # zapasowe: 08:15
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: daily-supabase
+  cancel-in-progress: false
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - id: fresh
+        name: Czy dziś trzeba pobrać dane
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then echo "Brak sekretów Supabase, pomijam."; echo run=false >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          python scripts/supabase_store.py fresh >> "$GITHUB_OUTPUT"
+      - name: Testy
+        if: steps.fresh.outputs.run == 'true'
+        run: |
+          python -m unittest discover -s tests
+          node tests/run_js.js
+      - name: Pobierz dane i wgraj do Supabase
+        if: steps.fresh.outputs.run == 'true'
+        run: |
+          python scripts/supabase_store.py get usage.json
+          python forecast.py
+          python scripts/supabase_store.py put

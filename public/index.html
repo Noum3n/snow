@@ -76,6 +76,30 @@ dialog .box,dialog .dbox{margin:10px}.dbox{padding:13px;background:#fff;border-r
 .days8 b{font-size:14px}.days8 small{font-size:9px;color:var(--muted)}.days8 .bar{height:40px;width:70%}.days8 .pre{color:#6B7780}
 .days8 [aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1.5px var(--blue);background:#F1F4FA}
 .btn{display:inline-block;background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600;margin-top:8px}
+/* logowanie, konto, admin (auth.js) */
+body.lock{overflow:hidden}
+.sheet{position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet[hidden]{display:none}
+.sheetin{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.gate .sheetin{max-width:420px;padding-top:calc(env(safe-area-inset-top) + 6vh)}
+.sheethead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:2;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 0 8px;border-bottom:1px solid var(--line)}
+.sheethead h2{margin:0;font-size:22px;letter-spacing:-.4px}
+.brand{font-size:30px;letter-spacing:-1px;margin:8px 0 0}.lead{margin:0;color:var(--soft)}
+.form{display:flex;flex-direction:column;gap:10px}.form label{margin:0;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.sheet textarea{width:100%;font:13px/1.4 system-ui,sans-serif;padding:9px;border:1px solid #CBD3D0;border-radius:10px;background:#fff}
+.sbtn{min-height:44px;padding:0 14px;border-radius:12px;font-weight:600;background:#fff;border:1px solid #C9CFC8;display:inline-flex;align-items:center;justify-content:center}
+.sbtn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.sbtn.danger{border-color:#C0392B;color:#C0392B}
+.sbtn:disabled{opacity:.5}
+.linkbtn{color:var(--blue);text-decoration:underline;font-weight:600;min-height:36px;text-align:left}
+.links{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.msg{font-size:14px;padding:10px 12px;border-radius:10px;margin:0}.msg.err{background:#FDECEA;color:#7A1E14}.msg.ok{background:#E8F3EA;color:#1E5631}
+.sheet .card{margin:0;display:flex;flex-direction:column;gap:4px}.sheet .sub{font-size:12px;color:var(--muted)}
+.sheet .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.sec{font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:10px 0 0}
+.codebox{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.08em}.mono{font-family:ui-monospace,Menlo,monospace}
+.st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#EEF1EE}.st.pending{background:#E7EEFB;color:var(--blue)}.st.used{background:#E8F3EA;color:#1E5631}.st.revoked,.st.expired{background:#FDECEA;color:#7A1E14}
+.langsw{display:flex;gap:4px;justify-content:flex-end}.langsw button{min-width:44px;min-height:36px;border-radius:8px;font-weight:700;font-size:13px;border:1px solid #C9CFC8;background:#fff}.langsw [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.acctbtn{font-size:12px;font-weight:600;color:var(--blue);min-height:32px;padding:0 8px;border:1px solid #C9CFC8;border-radius:8px;background:#fff;flex:none}
 </style>
 <header class="wrap"><div class="top"><h1>Gdzie śnieg?</h1><div id="state" role="status">Pobieram prognozę…</div></div>
 <div class="seg" id="modes" role="group" aria-label="Rodzaj"><button>Zjazdowe</button><button>Skitury</button></div>
@@ -89,4 +113,4 @@ dialog .box,dialog .dbox{margin:10px}.dbox{padding:13px;background:#fff;border-r
 <button data-v="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
 </nav>
 <dialog id="detail" aria-labelledby="placeName"></dialog>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="app.js?v=20261213b"></script></html>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="config.js?v=20261213c"></script><script src="supabase.js"></script><script src="auth.js?v=20261213c"></script><script src="app.js?v=20261213c"></script></html>

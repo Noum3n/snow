@@ -124,13 +124,22 @@ def avalanche(now, opener=urlopen):
     return result
 
 def update():
+    import stations as st
     places = json.loads((PUBLIC/'places.json').read_text())
     now = datetime.now(ZoneInfo('Europe/Warsaw'))
-    reserve(ROOT/'usage.json',now.date().isoformat(),len(places))
+    meas = st.measured(places, now)          # never raises; errors are kept per country
+    reserve(ROOT/'usage.json',now.date().isoformat(),len(places)+len(meas['stations']))
     data = snapshot(places, fetch(places), now)
     data['avalanche'] = avalanche(now)
+    try:
+        model = st.model_at_stations(meas['stations'])
+        for s, m in zip(meas['stations'], model): s['model'] = m
+        print('Pairs kept:', st.add_pairs(ROOT/'pairs.json', meas['stations'], model, now.date().isoformat()))
+    except Exception as e:
+        meas['errors']['model'] = type(e).__name__
+    data['measured'] = meas
     save(PUBLIC/'data.json',data)
-    print('Saved', len(places), 'places,', data['broken'], 'without data')
+    print('Saved', len(places), 'places,', data['broken'], 'without data;', len(meas['stations']), 'stations', meas['errors'])
 
 if __name__ == '__main__':
     update()

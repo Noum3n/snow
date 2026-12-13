@@ -153,11 +153,12 @@ function renderTydz(){
  const best=e=>Math.max(-1,...e.ms.slice(0,3).map(m=>m?m.score:-1));
  const sorted=all.slice().sort((a,b)=>best(b)-best(a)),list=sorted.slice(0,ui.rows);
  if(!list.length)return '<p>Brak miejsc w limicie.</p>';
- const sel=ui.cell&&list.some(e=>e.i===ui.cell[0])?ui.cell:[list[0].i,1];
+ const sel=ui.cell||[-1,-1];
  let s='<div class="pills">'+Object.entries(MET).map(([k,o])=>pill(o.l,ui.met===k,'data-met="'+k+'"')).join('')+'</div>';
  s+='<div class="grid"><div class="hd small" style="text-align:left">'+M.u+'</div>'+dates.map((d,i)=>'<div class="hd'+(i>=3?' pre':'')+'">'+dayShort(d,i)+'<b>'+d.slice(-2)+'</b></div>').join('');
  for(const e of list){
-  s+='<div class="nm">'+esc(e.p[0].split(' • ')[0])+'<small>'+e.p[1]+' · '+e.p[4]+' m'+(e.unknown?' · dojazd ?':e.mins?' · '+minsText(e):'')+'</small>'+(e.tour?'<span>'+avChip(e,0)+'</span>':'')+'</div>';
+  const bd=[0,1,2].reduce((a,b)=>(e.ms[b]?.score??-1)>(e.ms[a]?.score??-1)?b:a,0);
+  s+='<button class="nm" data-open="'+e.i+'" data-day="'+bd+'" aria-label="'+esc(e.p[0])+': szczegóły"><span>'+esc(e.p[0].split(' • ')[0])+' <span class="go">›</span></span><small>'+e.p[1]+' · '+e.p[4]+' m'+(e.unknown?' · dojazd ?':e.mins?' · '+minsText(e):'')+'</small>'+(e.tour?'<span>'+avChip(e,0)+'</span>':'')+'</button>';
   s+=e.ms.map((m,di)=>{
    const on=sel[0]===e.i&&sel[1]===di;
    if(!m)return '<button class="cell na'+(on?' sel':'')+'" data-cell="'+e.i+','+di+'" aria-label="'+esc(e.p[0])+', '+dayLong(dates[di])+': brak danych">brak</button>';
@@ -165,12 +166,7 @@ function renderTydz(){
    return '<button class="cell'+(di>=3?' pre-h':'')+(on?' sel':'')+'" data-cell="'+e.i+','+di+'" style="background-color:'+PAL[L]+';color:'+(L>=3?'#fff':'#121A21')+'" aria-label="'+esc(e.p[0])+', '+dayLong(dates[di])+': '+M.fmt(x)+' '+M.u+'">'+M.fmt(x)+'</button>'}).join('');
  }
  s+='</div>'+(sorted.length>list.length?'<p><button class="btn" data-more="1">Pokaż kolejne 30 (z '+sorted.length+')</button></p>':'')+'<div class="legend">'+PAL.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i===0?'<'+M.th[0]:M.th[i-1]+'+')+'</span>').join('')+'<span><i class="pre-h" style="background-color:#8DBDE8"></i>wstępna</span><span><i class="na"></i>brak danych</span></div>';
- const e=list.find(x=>x.i===sel[0]),di=sel[1],m=e.ms[di];
- day.value=dates[di];
- s+='<div class="card"><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(dates[di])).toUpperCase()+(di>=3?' · PROGNOZA WSTĘPNA':'')+'</div><div style="font-size:22px;font-weight:700;letter-spacing:-.5px">'+esc(e.p[0])+'</div>'+
-  (m?facts(m):'<p class="note">Brak pełnej prognozy na ten dzień.</p>')+blocksFor(e.i,dates[di])+'<button class="btn" data-open="'+e.i+'" data-day="'+di+'">Szczegóły</button></div>';
- if(e.tour)s+=avalancheBox(e.p);
- return s+'<p class="note">Dotknij komórki, aby zobaczyć szczegóły. Kolor nie ocenia bezpieczeństwa. Pole „brak” to brak danych, nie zero.</p>';
+ return s+'<p class="note">Dotknij nazwy lub komórki, aby zobaczyć szczegóły miejsca na ten dzień. Kolor nie ocenia bezpieczeństwa. Pole „brak” to brak danych, nie zero.</p>';
 }
 let lmap=null;
 function renderMapa(){
@@ -183,7 +179,7 @@ function renderMapa(){
  const top=all.slice().sort((a,b)=>(b.ms[di]?.fresh??-1)-(a.ms[di]?.fresh??-1))[0];
  const sel=all.find(e=>e.i===ui.mapSel)||top;
  s+='<div id="map" style="height:min(62vh,520px)"></div>';
- s+='<div class="legend">'+PAL.map((c,i)=>'<span><i style="border-radius:50%;background:'+c+'"></i>'+(i===0?'<0,5':[0.5,2,5,10][i-1]+'+')+' cm</span>').join('')+'<span><i style="background:#8DBDE8"></i>skitury</span><span>Świeży śnieg w 24 h do 9:00. Dotknij punktu.</span></div>';
+ s+='<div class="legend">'+PAL.map((c,i)=>'<span><i style="border-radius:50%;background:'+c+'"></i>'+(i===0?'<0,5':[0.5,2,5,10][i-1]+'+')+' cm</span>').join('')+'<span><i style="background:#8DBDE8"></i>skitury</span><span>Świeży śnieg w 24 h do 9:00. Dotknij punktu, aby zobaczyć szczegóły.</span></div>';
  const m=sel.ms[di];
  s+='<div class="card"><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(dates[di])).toUpperCase()+(di>=3?' · PROGNOZA WSTĘPNA':'')+'</div><div style="font-size:22px;font-weight:700;letter-spacing:-.5px">'+esc(sel.p[0])+'</div><div class="small">'+(sel.tour?'Skitury':'Ośrodek')+' · '+sel.p[1]+' · '+sel.p[4]+' m</div>'+
   (m?facts(m):'<p class="note">Brak pełnej prognozy na ten dzień.</p>')+'<button class="btn" data-open="'+sel.i+'" data-day="'+di+'">Szczegóły</button></div>';
@@ -203,14 +199,14 @@ function drawMap(all,di,sel){
   const mk=e.tour?L.marker(ll,{icon:L.divIcon({className:'tourpin',html:'<i style="background:'+(m?PAL[L0]:'#D9DDD8')+'"></i>',iconSize:[18,18]})}):
    L.circleMarker(ll,{radius:r,color:e===sel?'#E8590C':'#fff',weight:e===sel?3:1,fillColor:m?PAL[L0]:'#D9DDD8',fillOpacity:.95});
   mk.bindTooltip(esc(e.p[0])+' · '+(m?f1(x)+' cm':'brak danych'));
-  mk.on('click',()=>{ui.mapSel=e.i;render()});
+  mk.on('click',()=>{ui.mapSel=e.i;render();showPlace(e.i,di)});
   mk.addTo(lmap);
  }
  if(ui.mapView)lmap.setView(ui.mapView[0],ui.mapView[1]);else lmap.fitBounds(pts,{padding:[20,20]});
 }
-function showPlace(i,di){
+function showPlace(i,di,keep){
  const p=places[i],tour=p[7]==='Skitury',dialog=el('detail'),h=data?.rows[i]?.hourly;
- day.value=dates[di];
+ day.value=dates[di];dialog.dataset.i=i;
  const t=travel(p),key=t.key,mins=t.own,m=metrics(data?.rows[i],day.value,tour);
  const url='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(originInput.value.trim()||HOME.name)+'&destination='+encodeURIComponent(p[5]);
  const hourly=(h?.time||[]).map((t,j)=>{
@@ -220,16 +216,25 @@ function showPlace(i,di){
  }).join('');
  const factors=m?['Opad 24 h · '+f1(m.fresh)+' cm','Pokrywa · '+Math.round(m.depth)+' cm','Temperatura · '+Math.round(m.temp)+'°C','Wiatr · '+Math.round(m.wind)+' km/h','Porywy · '+Math.round(m.gust)+' km/h','Widoczność · '+f1(m.vis/1000)+' km'].map((name,j)=>
  '<div class="line"><span>'+name+'</span><meter min="0" max="'+m.weights[j]+'" value="'+m.points[j]+'"></meter><b>'+f1(m.points[j])+' / '+m.weights[j]+'</b></div>').join(''):'';
- dialog.innerHTML='<div class="hero"><button id="close" aria-label="Zamknij">×</button><small>'+dayName(di)+', '+dayLong(day.value)+' · '+p[4]+' m</small><h2 id="placeName">'+esc(p[0])+'</h2>'+
- (m?'<strong>'+f1(m.fresh)+'</strong> cm świeżego śniegu<br>'+Math.round(m.depth)+' cm pokrywy · '+Math.round(m.temp)+'° o 9:00':'Brak pełnej prognozy')+'<br><small>'+esc(message)+'</small></div>'+
+ dialog.innerHTML='<div class="hero"><button id="close" aria-label="Zamknij">×</button><small>'+(tour?'Skitury':'Ośrodek')+' · '+p[1]+' · '+p[4]+' m'+(t.mins?' · dojazd '+minsText(t):'')+'</small><h2 id="placeName">'+esc(p[0])+'</h2><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(day.value)).toUpperCase()+(di>=3?' · PROGNOZA WSTĘPNA':'')+'</div>'+
+ (m?'<strong>'+f1(m.fresh)+'</strong> cm świeżego śniegu<br>'+Math.round(m.depth)+' cm pokrywy · '+Math.round(m.temp)+'° o 9:00':'Brak pełnej prognozy')+'<br><small>'+esc(message)+'</small></div>'+week8(i,di,tour)+blocksBox(i)+
  (tour?avalancheBox(p):'')+'<div class="dbox"><p class="note">'+(tour?'Ranking nie ocenia bezpieczeństwa. Sprawdź aktualny komunikat lawinowy i dostępność trasy.':'Śnieg naturalny z modelu. Sprawdź otwarcie tras u operatora.')+'</p>'+(tour?'':'<a target="_blank" rel="noopener" href="'+p[6]+'">Sprawdź ośrodek ↗</a> · ')+'<a target="_blank" rel="noopener" href="'+url+'">Dojazd ↗</a></div>'+
  (hourly?'<div class="dbox"><h3>Prognoza godzinowa</h3><small>Temperatura · opad śniegu w godzinę · porywy</small><div class="hourly">'+hourly+'</div></div>':'')+
  (m?'<div class="dbox"><h3>Wynik warunków · '+Math.round(m.score)+'/100</h3>'+factors+'<p class="note">Maksimum za 20 cm opadu, 120 cm pokrywy, -4°C i widoczność 10 km. Wiatr i porywy obniżają wynik. Dane z 9:00, porywy maksymalne od 9:00 do 15:00. Wynik nie ocenia bezpieczeństwa ani dostępności tras.</p></div>':'')+
  '<div class="dbox"><h3>'+esc(p[5])+'</h3>'+(t.guess?'<p class="note">Szacunek z odległości: ok. '+t.guess+' min. Wpisz własny czas, jeśli znasz dokładniejszy.</p>':'')+'<label>Czas jazdy (min)<input id="minutes" type="number" min="1" value="'+(mins||'')+'"'+(t.guess?' placeholder="ok. '+t.guess+'"':'')+'></label><button class="btn" id="save">Zapisz i wróć</button></div>';
  el('close').onclick=()=>dialog.close();
  el('save').onclick=()=>{const input=el('minutes');if(input.reportValidity()){write(key,input.value);dialog.close();render()}};
- dialog.showModal();dialog.scrollTop=0;
+ if(!dialog.open)dialog.showModal();if(!keep)dialog.scrollTop=0;
 }
+// 8-day strip inside the place details: fresh snow and score per day, tap to switch day.
+function week8(i,di,tour){
+ const ms=dates.map(d=>metrics(data?.rows[i],d,tour));
+ return '<div class="dbox"><h3>Kiedy w tym miejscu</h3><div class="days8">'+dates.map((d,k)=>{const x=ms[k];
+  return '<button data-dday="'+k+'" aria-pressed="'+(k===di)+'" class="'+(k>=3?'pre':'')+'" aria-label="'+dayLong(d)+(x?': '+f1(x.fresh)+' cm, '+Math.round(x.score)+' pkt':': brak danych')+'">'+dayShort(d,k)+'<b>'+d.slice(-2)+'</b><span class="bar"><i style="height:'+(x?Math.max(3,Math.min(40,x.fresh*3)):0)+'px"></i></span>'+(x?f1(x.fresh):'brak')+'<small>'+(x?Math.round(x.score)+' pkt':'')+'</small></button>'}).join('')+
+  '</div><small>Świeży śnieg w cm (24 h do 9:00) i wynik warunków. Dni od czwartego to prognoza wstępna.</small></div>';
+}
+function blocksBox(i){const b=blocksFor(i,day.value);return b?'<div class="dbox">'+b+'</div>':''}
+el('detail').addEventListener('click',ev=>{const t=ev.target.closest('[data-dday]');if(t)showPlace(Number(el('detail').dataset.i),Number(t.dataset.dday),true)});
 function render(){
  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===ui.mode)));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===ui.view)));
@@ -254,7 +259,7 @@ view.addEventListener('click',ev=>{
  if(d.more)ui.rows+=30;
  if(d.win!==undefined)ui.win=d.win;
  if(d.met)ui.met=d.met;
- if(d.cell)ui.cell=d.cell.split(',').map(Number);
+ if(d.cell){ui.cell=d.cell.split(',').map(Number);render();showPlace(ui.cell[0],ui.cell[1]);return}
  if(d.mday)ui.mapDay=Number(d.mday);
  if(d.msel)ui.mapSel=Number(d.msel);
  render();

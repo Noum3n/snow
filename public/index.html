@@ -43,7 +43,7 @@ input{width:100%;padding:9px;background:#fff;border:1px solid #CBD3D0;border-rad
 .grid{display:grid;gap:2px;grid-template-columns:minmax(96px,1fr) repeat(8,minmax(30px,40px));align-items:stretch}
 .grid .hd{font-size:11px;text-align:center;line-height:1.2;padding-bottom:4px}.grid .hd b{display:block;font-size:13px}.grid .hd.pre{color:#7A858E}
 .grid .nm{font-size:13px;font-weight:600;line-height:1.15;padding:4px 4px 4px 0;min-height:48px;display:flex;flex-direction:column;justify-content:center;text-align:left}
-.grid .nm small{font-weight:400;font-size:11px;color:var(--muted)}
+.grid .nm{cursor:pointer}.grid .nm .go{color:var(--blue)}.grid .nm small{font-weight:400;font-size:11px;color:var(--muted)}
 .chip{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;border:1px solid #C9CFC8;margin-top:2px}
 .cell{min-height:48px;border-radius:6px;font-size:12px;font-weight:700}.cell.sel{outline:3px solid var(--ring);outline-offset:-2px}
 .pre-h{background-image:repeating-linear-gradient(135deg,#ffffff59 0 3px,transparent 3px 7px)}
@@ -71,6 +71,10 @@ dialog::backdrop{background:#062333a8}body:has(dialog[open]){overflow:hidden}
 dialog .box,dialog .dbox{margin:10px}.dbox{padding:13px;background:#fff;border-radius:16px;font-size:14px}dialog h3{margin:0 0 9px;font-size:15px}
 .hourly{display:flex;overflow:auto;gap:7px;padding:6px 0}.hourly div{text-align:center;min-width:65px;background:#F3F5F2;padding:8px 2px;border-radius:10px;font-size:12px}.hourly b{display:block;font-size:16px;margin:5px 0}
 .line{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #EEF1EE}.line span{flex:1}meter{width:22%;accent-color:var(--blue)}
+.days8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:6px}
+.days8 button{border:1px solid #D6DBD4;border-radius:10px;padding:5px 1px;font-size:10px;line-height:1.25;text-align:center;display:flex;flex-direction:column;align-items:center}
+.days8 b{font-size:14px}.days8 small{font-size:9px;color:var(--muted)}.days8 .bar{height:40px;width:70%}.days8 .pre{color:#6B7780}
+.days8 [aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1.5px var(--blue);background:#F1F4FA}
 .btn{display:inline-block;background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600;margin-top:8px}
 </style>
 <header class="wrap"><div class="top"><h1>Gdzie śnieg?</h1><div id="state" role="status">Pobieram prognozę…</div></div>
@@ -85,4 +89,4 @@ dialog .box,dialog .dbox{margin:10px}.dbox{padding:13px;background:#fff;border-r
 <button data-v="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
 </nav>
 <dialog id="detail" aria-labelledby="placeName"></dialog>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="app.js"></script></html>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="app.js?v=20261213b"></script></html>

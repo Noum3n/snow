@@ -128,7 +128,7 @@ const visible = (p, s) => p.locator(s).isVisible();
   await page.screenshot({ path: path.join(SHOTS, "5-en-answer.png") });
   await page.click("nav.tabs [data-v=tydz]"); ok(/New snow/.test(await body()) && !/Świeży/.test(await page.locator("#view").innerText()), "EN: Tydzień");
   await page.screenshot({ path: path.join(SHOTS, "5-en-week.png") });
-  await page.click("#modes [data-mode=Skitury]"); await page.click("nav.tabs [data-v=odp]");
+  await page.evaluate(() => scrollTo(0, 0)); await page.click("#modes [data-mode=Skitury]"); await page.click("nav.tabs [data-v=odp]");
   await page.screenshot({ path: path.join(SHOTS, "5-en-tour.png") }); ok(/Avalanche bulletin/i.test(await body()), "EN: skitury z komunikatem");
   await page.click("#view [data-open]"); await page.waitForSelector("dialog[open]");
   const dlg = await page.locator("dialog").innerText();

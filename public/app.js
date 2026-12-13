@@ -10,7 +10,9 @@ const dayName=i=>['Dziś','Jutro','Pojutrze'][i]||dayLong(dates[i]);
 const f1=x=>x.toFixed(1).replace('.',',');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 day.value=today;
-let places=[],data=null,message='';
+let places=[],data=null,message='',origin=null,locating=0;
+// Default start from the project charter; the user's own start stays in localStorage.
+const HOME={name:'Węgrzce Wielkie',lat:50.015,lon:20.111};
 const memory=new Map();
 const read=k=>{if(memory.has(k))return memory.get(k);try{return localStorage.getItem('gs:'+k)}catch{return null}};
 const write=(k,v)=>{memory.set(k,String(v));try{localStorage.setItem('gs:'+k,v)}catch{}};
@@ -72,13 +74,23 @@ const MET={fresh:{l:'Świeży śnieg',u:'cm w 24 h do 9:00',k:'fresh',th:[0.5,2,
  depth:{l:'Pokrywa',u:'cm pokrywy (model)',k:'depth',th:[10,20,35,60],fmt:x=>String(Math.round(x))},
  score:{l:'Wynik',u:'punkty na 100',k:'score',th:[35,45,55,65],fmt:x=>String(Math.round(x))}};
 const level=(x,th)=>th.filter(t=>x>=t).length;
+// Rough drive time: straight line x 1.3 for roads, 55-80 km/h rising with distance, plus 15 min to the parking.
+function driveMinutes(a,b){
+ const r=Math.PI/180,s=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;
+ const road=1.3*12742*Math.asin(Math.sqrt(s));
+ return Math.round(15+road*60/(55+25*Math.min(road,300)/300));
+}
+// Drive time for a place: the user's own value wins, otherwise the estimate from the start point.
+function travel(p){
+ const key=originInput.value.trim()+'|'+p[0],own=Number(read(key))||null;
+ const guess=origin&&Number.isFinite(p[2])&&Number.isFinite(p[3])?driveMinutes(origin,{lat:p[2],lon:p[3]}):null;
+ return {key,own,guess,mins:own||guess,est:!own&&!!guess};
+}
+const minsText=e=>(e.est?'ok. ':'')+e.mins+' min';
 // Places of one type with forecast metrics for all 8 days, filtered by the travel limit.
 function entries(type){
  const tour=type==='Skitury',max=Number(limit.value)>0?Number(limit.value):Infinity;
- return places.map((p,i)=>{
-  const key=originInput.value.trim()+'|'+p[0],mins=Number(read(key))||null;
-  return {p,i,key,mins,tour,ms:dates.map(d=>metrics(data?.rows[i],d,tour))};
- }).filter(x=>x.p[7]===type&&x.p[9]!==0&&(!x.mins||x.mins<=max)).map(x=>Object.assign(x,{unknown:max!==Infinity&&!x.mins}));
+ return places.map((p,i)=>Object.assign({p,i,tour,ms:dates.map(d=>metrics(data?.rows[i],d,tour))},travel(p))).filter(x=>x.p[7]===type&&x.p[9]!==0&&(!x.mins||x.mins<=max)).map(x=>Object.assign(x,{unknown:max!==Infinity&&!x.mins}));
 }
 // Best place-and-day pairs for the chosen window. Places with unknown travel time and missing data are left out.
 function bestPairs(list,days){
@@ -96,7 +108,7 @@ function hiddenNote(list,all){
  const unknown=all.filter(e=>e.unknown),none=all.filter(e=>!e.unknown&&e.ms.slice(0,3).every(m=>!m));
  const names=xs=>xs.slice(0,8).map(e=>'<a href="#" data-open="'+e.i+'">'+esc(e.p[0])+'</a>').join(', ')+(xs.length>8?' i '+(xs.length-8)+' innych':'');
  let s='';
- if(unknown.length)s+='<p class="note">Bez czasu dojazdu, poza rankingiem ('+unknown.length+'): '+names(unknown)+'. Wpisz czas w szczegółach miejsca.</p>';
+ if(unknown.length)s+='<p class="note">'+(origin?'':'Nie rozpoznano punktu startu. Wpisz miejscowość albo współrzędne (np. 50.06, 19.94). ')+'Bez czasu dojazdu, poza rankingiem ('+unknown.length+'): '+names(unknown)+'. Wpisz czas w szczegółach miejsca.</p>';
  if(none.length)s+='<p class="note">Brak pełnej prognozy ('+none.length+'): '+names(none)+'.</p>';
  return s;
 }
@@ -112,7 +124,7 @@ function renderOdp(){
   Math.round(m.temp)+'°C o 9:00, porywy do '+Math.round(m.gust)+' km/h'+(m.gust>=60?', silny wiatr':''),
   m.vis>=10000?'Dobra widoczność rano':m.vis<1000?'Słaba widoczność rano (mgła lub opad)':'Widoczność rano '+f1(m.vis/1000)+' km'];
  s+='<div class="card"><div class="blue" style="font-size:14px;font-weight:600">'+(ui.win==='72'?'Najlepiej w ciągu 72 h':'Najlepiej '+dayName(b.di).toLowerCase())+'</div>'+
-  '<div class="hero-name">'+esc(e.p[0])+'</div><div class="small">'+dayName(b.di)+', '+dayLong(dates[b.di])+' · '+e.p[1]+' · '+e.p[4]+' m'+(e.mins?' · '+e.mins+' min':'')+'</div>'+
+  '<div class="hero-name">'+esc(e.p[0])+'</div><div class="small">'+dayName(b.di)+', '+dayLong(dates[b.di])+' · '+e.p[1]+' · '+e.p[4]+' m'+(e.mins?' · '+minsText(e):'')+'</div>'+
   '<div class="big"><b>'+f1(m.fresh)+'</b><span>cm świeżego śniegu<br><span class="small">w 24 h do 9:00 (model)</span></span></div>'+
   '<ul class="why">'+why.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
   '<div class="scorebar"><span>Wynik warunków</span><b>'+Math.round(m.score)+' / 100</b></div>'+
@@ -145,7 +157,7 @@ function renderTydz(){
  let s='<div class="pills">'+Object.entries(MET).map(([k,o])=>pill(o.l,ui.met===k,'data-met="'+k+'"')).join('')+'</div>';
  s+='<div class="grid"><div class="hd small" style="text-align:left">'+M.u+'</div>'+dates.map((d,i)=>'<div class="hd'+(i>=3?' pre':'')+'">'+dayShort(d,i)+'<b>'+d.slice(-2)+'</b></div>').join('');
  for(const e of list){
-  s+='<div class="nm">'+esc(e.p[0].split(' • ')[0])+'<small>'+e.p[1]+' · '+e.p[4]+' m'+(e.unknown?' · dojazd ?':e.mins?' · '+e.mins+' min':'')+'</small>'+(e.tour?'<span>'+avChip(e,0)+'</span>':'')+'</div>';
+  s+='<div class="nm">'+esc(e.p[0].split(' • ')[0])+'<small>'+e.p[1]+' · '+e.p[4]+' m'+(e.unknown?' · dojazd ?':e.mins?' · '+minsText(e):'')+'</small>'+(e.tour?'<span>'+avChip(e,0)+'</span>':'')+'</div>';
   s+=e.ms.map((m,di)=>{
    const on=sel[0]===e.i&&sel[1]===di;
    if(!m)return '<button class="cell na'+(on?' sel':'')+'" data-cell="'+e.i+','+di+'" aria-label="'+esc(e.p[0])+', '+dayLong(dates[di])+': brak danych">brak</button>';
@@ -199,8 +211,8 @@ function drawMap(all,di,sel){
 function showPlace(i,di){
  const p=places[i],tour=p[7]==='Skitury',dialog=el('detail'),h=data?.rows[i]?.hourly;
  day.value=dates[di];
- const key=originInput.value.trim()+'|'+p[0],mins=Number(read(key))||null,m=metrics(data?.rows[i],day.value,tour);
- const url='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(originInput.value)+'&destination='+encodeURIComponent(p[5]);
+ const t=travel(p),key=t.key,mins=t.own,m=metrics(data?.rows[i],day.value,tour);
+ const url='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(originInput.value.trim()||HOME.name)+'&destination='+encodeURIComponent(p[5]);
  const hourly=(h?.time||[]).map((t,j)=>{
   if(t.slice(0,10)!==day.value||t.slice(11,13)<'07'||t.slice(11,13)>'17')return '';
   const value=(k,n,u)=>Number.isFinite(h[k]?.[j])?h[k][j].toFixed(n).replace('.',',')+u:'brak';
@@ -213,7 +225,7 @@ function showPlace(i,di){
  (tour?avalancheBox(p):'')+'<div class="dbox"><p class="note">'+(tour?'Ranking nie ocenia bezpieczeństwa. Sprawdź aktualny komunikat lawinowy i dostępność trasy.':'Śnieg naturalny z modelu. Sprawdź otwarcie tras u operatora.')+'</p>'+(tour?'':'<a target="_blank" rel="noopener" href="'+p[6]+'">Sprawdź ośrodek ↗</a> · ')+'<a target="_blank" rel="noopener" href="'+url+'">Dojazd ↗</a></div>'+
  (hourly?'<div class="dbox"><h3>Prognoza godzinowa</h3><small>Temperatura · opad śniegu w godzinę · porywy</small><div class="hourly">'+hourly+'</div></div>':'')+
  (m?'<div class="dbox"><h3>Wynik warunków · '+Math.round(m.score)+'/100</h3>'+factors+'<p class="note">Maksimum za 20 cm opadu, 120 cm pokrywy, -4°C i widoczność 10 km. Wiatr i porywy obniżają wynik. Dane z 9:00, porywy maksymalne od 9:00 do 15:00. Wynik nie ocenia bezpieczeństwa ani dostępności tras.</p></div>':'')+
- '<div class="dbox"><h3>'+esc(p[5])+'</h3><label>Czas jazdy (min)<input id="minutes" type="number" min="1" value="'+(mins||'')+'"></label><button class="btn" id="save">Zapisz i wróć</button></div>';
+ '<div class="dbox"><h3>'+esc(p[5])+'</h3>'+(t.guess?'<p class="note">Szacunek z odległości: ok. '+t.guess+' min. Wpisz własny czas, jeśli znasz dokładniejszy.</p>':'')+'<label>Czas jazdy (min)<input id="minutes" type="number" min="1" value="'+(mins||'')+'"'+(t.guess?' placeholder="ok. '+t.guess+'"':'')+'></label><button class="btn" id="save">Zapisz i wróć</button></div>';
  el('close').onclick=()=>dialog.close();
  el('save').onclick=()=>{const input=el('minutes');if(input.reportValidity()){write(key,input.value);dialog.close();render()}};
  dialog.showModal();dialog.scrollTop=0;
@@ -221,7 +233,7 @@ function showPlace(i,di){
 function render(){
  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===ui.mode)));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===ui.view)));
- el('filterTitle').textContent='Dojazd: '+(originInput.value||'ustaw punkt startu')+' · '+(Number(limit.value)>0?limit.value+' min':'bez limitu');
+ el('filterTitle').textContent='Dojazd: '+(originInput.value.trim()||HOME.name)+(origin||locating?'':' (nie rozpoznano)')+' · '+(Number(limit.value)>0?limit.value+' min':'bez limitu');
  el('state').textContent=message;
  view.innerHTML=(ui.view==='tydz'?renderTydz:ui.view==='mapa'?renderMapa:renderOdp)()+
   '<footer>Model <a href="https://open-meteo.com/">Open-Meteo (CC BY 4.0)</a>, komunikaty lawinowe EAWS. Czas polski. Punkty i wysokości orientacyjne. Wynik porównuje tylko warunki w obrębie jednej grupy i nie ocenia bezpieczeństwa. Dni od czwartego to prognoza wstępna.</footer>';
@@ -249,7 +261,7 @@ view.addEventListener('click',ev=>{
 });
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{ui.mode=b.textContent;write('mode',ui.mode);ui.cell=null;ui.mapSel=null;limit.value=read(ui.mode)??'';render()});
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{ui.view=b.dataset.v;write('view',ui.view);render();scrollTo(0,0)});
-originInput.onchange=()=>{write('start',originInput.value);render()};
+originInput.onchange=()=>{write('start',originInput.value);locate().then(render)};
 limit.onchange=()=>{write(ui.mode,limit.value);render()};
 el('clear').onclick=()=>{limit.value='';limit.onchange()};
 limit.value=read(ui.mode)??'';
@@ -259,8 +271,22 @@ async function get(url){
  if(!r.ok)throw Error(r.status);
  return r.json();
 }
+// Start point: empty means the default, "lat, lon" is used as is, a place name goes to Open-Meteo geocoding (cached).
+async function locate(){
+ const t=originInput.value.trim()||HOME.name,run=++locating;
+ const ll=t.match(/^(-?\d+(?:[.]\d+)?)\s*,\s*(-?\d+(?:[.]\d+)?)$/);
+ let o=t===HOME.name?HOME:ll?{lat:Number(ll[1]),lon:Number(ll[2])}:JSON.parse(read('geo:'+t)||'null');
+ if(!o){
+  origin=null;render();
+  const x=await get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pl&name='+encodeURIComponent(t)).catch(()=>null);
+  const g=x?.results?.[0];
+  if(g){o={lat:g.latitude,lon:g.longitude};write('geo:'+t,JSON.stringify(o))}
+ }
+ if(run===locating){origin=o||null;locating=0}
+}
 async function load(){
  places=await get('places.json');
+ await locate();
  message='Pobieram prognozę…';render();
  const same=x=>{if(x?.time)x.rows?.forEach(r=>{if(r.hourly&&!r.hourly.time)r.hourly.time=x.time});return x&&JSON.stringify(x.places)===JSON.stringify(places)&&x.rows?.length===places.length&&x.rows.every(r=>r.hourly?.time)};
  const fresh=x=>same(x)&&new Date(x.at).toLocaleDateString('sv-SE',{timeZone:tz})===today;

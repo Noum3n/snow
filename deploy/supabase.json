@@ -4,7 +4,7 @@
   "region": "eu-central-1 (Frankfurt)",
   "url": "https://coymcaqfrbqplrmlumdv.supabase.co",
   "publishable_key": "sb_publishable__G4Ymk24n4x2fq8IUCRo0g_WTzwSa1Z",
-  "mode": "preview",
+  "mode": "locked",
   "migrations_applied": [
     "0001_init.sql"
   ]

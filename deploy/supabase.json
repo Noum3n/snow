@@ -1,0 +1,9 @@
+{
+  "_comment": "Publiczne dane połączenia z Supabase (trafiają do strony). Klucz publishable jest jawny z założenia, dane chronią reguły w bazie. NIE wpisywać tu klucza secret ani hasła do bazy. mode: open = strona bez logowania (data.json publicznie), preview = logowanie tylko pod /preview/, locked = logowanie wszędzie i brak danych na publicznej stronie.",
+  "project": "gdzie-snieg",
+  "region": "eu-central-1 (Frankfurt)",
+  "url": "",
+  "publishable_key": "",
+  "mode": "open",
+  "migrations_applied": []
+}

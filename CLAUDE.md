@@ -90,3 +90,11 @@ alert łączący warunki śniegowe i lawinowe.
 - [ ] 4. Przetestować pięć miejsc obejmujących trzy kraje i oba tryby. Rozpocząć porównanie raportów ośrodków z pomiarami i modelem przez 2-3 tygodnie.
 - [ ] 5. Zbudować i sprawdzić licznik kosztów, testy braków danych, ważności komunikatów, filtrów i rankingu.
 - [ ] 6. Prototyp PWA, test na iPhonie, repozytorium prywatne, kontrola dostępu do strony, automatyzacja i wdrożenie.
+
+## Logowanie tylko dla zaproszonych (decyzja 13.12.2026)
+Wzór: apka siłka (Noum3n/gym-tracker). Pełna blokada, osobny projekt Supabase `gdzie-snieg` (Frankfurt, Free).
+- Baza: `supabase/migrations/0001_init.sql` (konta, zaproszenia, kody zmiany hasła, prywatny magazyn `data`). Testy lokalne: `supabase/tests/` (PostgreSQL, nie jako root). Migracje uruchamia właściciel w SQL Editorze.
+- Strona: `public/auth.js` (logowanie, konto, panel admina, PL/EN), `public/config.js` (url i klucz publishable; pusty = wersja otwarta), `public/supabase.js` (supabase-js z `vendor/`). Test: `DATA_DIR=<folder z data.json i places.json> node tests/web/test_login.js`.
+- Dane: `.github/workflows/daily-supabase.yml` w tym repo (sekrety SUPABASE_URL, SUPABASE_SECRET_KEY) wgrywa `data.json.gz`, `places.json.gz`, `usage.json`, `status.json` przez `scripts/supabase_store.py`.
+- Publikacja: `deploy/supabase.json` pole `mode`: open (jak dotąd), preview (logowanie pod /preview/), locked (logowanie wszędzie, publiczne repo bez danych, `deploy/pages.yml` zamiast daily.yml).
+- Faza 2 (później): publiczny link z obowiązkową rejestracją.

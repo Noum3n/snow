@@ -1,0 +1,120 @@
+// Test logowania (auth.js) z prawdziwym supabase-js i udawanym Supabase w pamięci (wzór: gym-tracker tests/web).
+// Uruchomienie: node tests/web/test_login.js  (Playwright; potrzebne public/data.json i public/places.json albo ścieżka DATA_DIR)
+const { chromium } = require("playwright");
+const fs = require("fs"), path = require("path"), zlib = require("zlib");
+const { createFake } = require("./fake_supabase.js");
+const PUB = path.resolve(__dirname, "../../public"), DATA = process.env.DATA_DIR || PUB;
+const SHOTS = process.env.SHOTS || path.join(require("os").tmpdir(), "snow-login-shots");
+fs.mkdirSync(SHOTS, { recursive: true });
+const APP = "http://app.test/snow/", SB = "fake.supabase.co";
+const fake = createFake();
+const files = { "data.json.gz": zlib.gzipSync(fs.readFileSync(path.join(DATA, "data.json"))), "places.json.gz": zlib.gzipSync(fs.readFileSync(path.join(DATA, "places.json"))) };
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", svg: "image/svg+xml", webmanifest: "application/manifest+json", json: "application/json" };
+let fails = 0, storageHits = 0, publicDataHits = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log("FAIL:", m) } else console.log("ok:", m) };
+const uidOf = h => { try { return JSON.parse(Buffer.from(String(h.authorization || "").split(" ")[1].split(".")[1], "base64url")).sub } catch (e) { return null } };
+
+const admin = fake.addUser("admin@example.com", "HasloAdmina1");
+fake.db.members.push({ user_id: admin.id, display_name: "Admin", is_admin: true, blocked: false, invited_by: null, invites_left: 0, created_at: new Date().toISOString(), last_seen_at: null, admin_label: "" });
+fake.addUser("obcy@example.com", "HasloObcego1");
+
+async function ctx(browser) {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "pl-PL", timezoneId: "Europe/Warsaw" });
+  await c.route("**/*", async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.host === "app.test") { let p = url.pathname.replace(/^\/snow\//, "") || "index.html";
+      if (p === "data.json" || p === "places.json") publicDataHits++;
+      if (p === "config.js") return route.fulfill({ status: 200, body: `window.GS_CFG={url:'https://${SB}',key:'sb_publishable_test'};`, headers: { "content-type": "text/javascript" } });
+      const f = path.join(PUB, p); if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "nf" });
+      return route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { "content-type": TYPES[p.split(".").pop()] || "application/octet-stream" } }); }
+    if (url.host === SB) {
+      const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const h = req.headers();
+      const sm = /^\/storage\/v1\/object\/(?:authenticated\/)?data\/(.+)$/.exec(url.pathname);
+      if (sm) { const uid = uidOf(h), m = fake.db.members.find(x => x.user_id === uid);
+        if (!m || m.blocked || !files[sm[1]]) return route.fulfill({ status: 400, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ statusCode: "404", error: "not_found", message: "Object not found" }) });
+        storageHits++; return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/gzip" }, body: files[sm[1]] }); }
+      let body = null; try { body = req.postData() ? JSON.parse(req.postData()) : null } catch (e) { }
+      let r; try { r = fake.handle(req.method(), url, h, body) } catch (e) { console.log("FAKE ERROR", e); r = { status: 500, body: { message: String(e) } } }
+      return route.fulfill({ status: r.status, headers: { ...cors, "content-type": "application/json" }, body: r.body == null ? "" : JSON.stringify(r.body) });
+    }
+    return route.abort();
+  });
+  const page = await c.newPage();
+  page.on("pageerror", e => { fails++; console.log("PAGE ERROR:", e.message) });
+  return { c, page };
+}
+const gateText = p => p.locator("#gbody").textContent();
+const visible = (p, s) => p.locator(s).isVisible();
+
+(async () => {
+  const browser = await chromium.launch();
+  // 1. niezalogowany: tylko ekran logowania, bez danych
+  let { c, page } = await ctx(browser);
+  await page.goto(APP); await page.waitForSelector("#gate form[data-g=login]");
+  ok(await visible(page, "#gate"), "ekran logowania widoczny");
+  ok(storageHits === 0 && publicDataHits === 0, "bez logowania nie pobiera danych");
+  await page.screenshot({ path: path.join(SHOTS, "1-login.png") });
+  // język EN
+  await page.click("[data-lang=en]"); ok(/Log in/.test(await gateText(page)), "przełącznik EN");
+  await page.screenshot({ path: path.join(SHOTS, "1-login-en.png") });
+  await page.click("[data-lang=pl]"); ok(/Zaloguj się/.test(await gateText(page)), "powrót PL");
+  // złe hasło
+  await page.fill("input[name=email]", "admin@example.com"); await page.fill("input[name=password]", "zle");
+  await page.click("form[data-g=login] [type=submit]"); await page.waitForSelector(".msg.err"); 
+  ok(/Nieprawidłowy e-mail lub hasło/.test(await gateText(page)), "złe hasło: komunikat");
+  // obcy bez zaproszenia
+  await page.fill("input[name=email]", "obcy@example.com"); await page.fill("input[name=password]", "HasloObcego1");
+  await page.click("form[data-g=login] [type=submit]"); await page.waitForSelector("form[data-g=redeem]");
+  ok(/nie ma jeszcze dostępu/.test(await gateText(page)), "konto bez zaproszenia: brak dostępu");
+  ok(storageHits === 0, "obcy nie pobrał danych");
+  await page.click("[data-ga=logout]"); await page.waitForSelector("#gate form[data-g=login]");
+
+  // 2. admin loguje się, widzi aplikację z danymi, tworzy zaproszenie
+  await page.fill("input[name=email]", "admin@example.com"); await page.fill("input[name=password]", "HasloAdmina1");
+  await page.click("form[data-g=login] [type=submit]");
+  await page.waitForFunction(() => document.querySelector("#gate").hidden && /Dane z/.test(document.querySelector("#state").textContent), null, { timeout: 15000 });
+  ok(storageHits === 2, "admin: dane z magazynu (" + storageHits + ")");
+  ok(publicDataHits === 0, "admin: nic z publicznej strony");
+  await page.screenshot({ path: path.join(SHOTS, "2-app.png") });
+  await page.click("#acctBtn"); await page.click("[data-ac=admin]"); await page.waitForSelector("form[data-ad=invite]");
+  await page.fill("form[data-ad=invite] input[name=note]", "dla Tomka"); await page.click("form[data-ad=invite] [type=submit]");
+  await page.waitForSelector("#adbody .codebox");
+  const code = (await page.locator("#adbody .codebox").innerText()).trim();
+  ok(/^[A-Z0-9]{10}$/.test(code), "kod zaproszenia " + code);
+  const txt = await page.locator("#adbody textarea").inputValue();
+  ok(txt.includes(APP + "?zaproszenie=" + code), "tekst zaproszenia z linkiem");
+  await page.screenshot({ path: path.join(SHOTS, "3-admin.png"), fullPage: true });
+  await c.close();
+
+  // 3. zaproszona osoba: link > konto > aplikacja
+  ({ c, page } = await ctx(browser)); storageHits = 0;
+  await page.goto(APP + "?zaproszenie=" + code.toLowerCase()); await page.waitForSelector("form[data-g=signup]");
+  ok(!page.url().includes("zaproszenie"), "kod usunięty z paska adresu");
+  await page.screenshot({ path: path.join(SHOTS, "4-signup.png") });
+  await page.fill("input[name=name]", "Tomek"); await page.fill("input[name=email]", "tomek@example.com"); await page.fill("input[name=password]", "HasloTomka1");
+  await page.click("form[data-g=signup] [type=submit]");
+  await page.waitForFunction(() => document.querySelector("#gate").hidden && /Dane z/.test(document.querySelector("#state").textContent), null, { timeout: 15000 });
+  ok(storageHits === 2, "nowe konto widzi dane");
+  ok((await page.locator("#acctBtn").innerText()) === "Konto", "zwykłe konto: przycisk Konto");
+  await page.click("#acctBtn"); ok(!(await page.locator("[data-ac=admin]").count()), "zwykłe konto bez panelu admina");
+  await c.close();
+  // ten sam kod drugi raz
+  ({ c, page } = await ctx(browser));
+  await page.goto(APP + "?zaproszenie=" + code); await page.waitForSelector(".msg.err");
+  ok(/już wykorzystane/.test(await gateText(page)), "kod jednorazowy");
+  await c.close();
+
+  // 4. blokada: Tomek traci dostęp
+  const tomek = fake.db.users.find(u => u.email === "tomek@example.com");
+  fake.db.members.find(m => m.user_id === tomek.id).blocked = true;
+  ({ c, page } = await ctx(browser)); storageHits = 0;
+  await page.goto(APP); await page.waitForSelector("form[data-g=login]");
+  await page.fill("input[name=email]", "tomek@example.com"); await page.fill("input[name=password]", "HasloTomka1");
+  await page.click("form[data-g=login] [type=submit]"); await page.waitForSelector("#gate .msg.err");
+  ok(/wstrzymany/.test(await gateText(page)) && storageHits === 0, "zablokowany: brak dostępu i danych");
+  await c.close();
+  await browser.close();
+  console.log(fails ? `\n${fails} FAIL` : "\nWszystkie testy logowania przeszły"); process.exit(fails ? 1 : 0);
+})();

@@ -347,3 +347,4 @@ async function load(){
  data=x;message=(x===stale?T('Dane nieaktualne, z '):T('Dane z '))+new Date(x.at).toLocaleString(LOC,{timeZone:tz,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});render();
 }
 (window.GS?GS.ready:Promise.resolve()).then(load).catch(()=>{message=T('Nie udało się pobrać danych. Sprawdź połączenie i odśwież stronę.');render()});
+(function(){const t=document.querySelector('header .top');if(!t||!window.ResizeObserver)return;const f=()=>document.documentElement.style.setProperty('--toph',t.offsetHeight+'px');new ResizeObserver(f).observe(t);f()})();

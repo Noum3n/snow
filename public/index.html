@@ -10,7 +10,9 @@ button,input{font:inherit;color:inherit;border:0;background:none;padding:0;curso
 a{color:var(--blue);font-weight:600}
 .wrap{max-width:560px;margin:auto;padding:0 16px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:1000;background:var(--bg)}
-header{padding-top:calc(14px + env(safe-area-inset-top))}
+html{scroll-padding-top:calc(var(--toph,60px) + 10px)}
+header.wrap{padding-top:var(--toph,calc(60px + env(safe-area-inset-top)))}
+header .top{position:fixed;top:0;left:0;right:0;z-index:6;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) max(16px,calc((100% - 528px)/2)) 10px;border-bottom:1px solid var(--line)}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.top h1{flex:1;white-space:nowrap}#state{min-width:0}
 h1{font-size:21px;margin:0;letter-spacing:-.4px}
 #state{font-size:12px;color:var(--muted);text-align:right}
@@ -61,7 +63,7 @@ input{width:100%;padding:9px;background:#fff;border:1px solid #CBD3D0;border-rad
 .lab{position:absolute;font-size:11px;color:#6B7780;font-weight:700;letter-spacing:1.5px}
 .inset{position:absolute;right:8px;bottom:8px;border:1px solid #9AA6AE;border-radius:10px;background:#EEF2F3}
 .inset small{position:absolute;left:6px;top:4px;font-size:10px;line-height:1.2}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fffffff2;backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs button{flex:1;max-width:180px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--muted)}
 nav.tabs [aria-pressed=true]{color:var(--blue)}nav.tabs svg{width:24px;height:24px}
 footer{font-size:12px;color:var(--muted);line-height:1.45;margin:18px 0}
@@ -114,4 +116,4 @@ body.lock{overflow:hidden}
 <button data-v="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span data-t>Mapa</span></button>
 </nav>
 <dialog id="detail" aria-labelledby="placeName"></dialog>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="config.js?v=20261213i"></script><script src="supabase.js"></script><script src="auth.js?v=20261213i"></script><script src="app.js?v=20261213i"></script></html>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="config.js?v=20261213j"></script><script src="supabase.js"></script><script src="auth.js?v=20261213j"></script><script src="app.js?v=20261213j"></script></html>

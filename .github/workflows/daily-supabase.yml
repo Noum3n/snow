@@ -43,5 +43,6 @@ jobs:
         if: steps.fresh.outputs.run == 'true'
         run: |
           python scripts/supabase_store.py get usage.json
+          python scripts/supabase_store.py get pairs.json
           python forecast.py
           python scripts/supabase_store.py put

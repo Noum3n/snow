@@ -49,9 +49,9 @@ Główny ekran odpowiada na pytanie „Gdzie i kiedy warto jechać w ciągu najb
 |---|---|---|
 | Prognoza, świeży opad, pokrywa (model) | Open-Meteo `https://api.open-meteo.com/v1/forecast` (zmienne m.in. `snowfall`, `snow_depth`) | Darmowe niekomercyjnie, CC BY 4.0, limit ok. 10 000 zapytań/dzień |
 | Alternatywna prognoza | MET Norway `https://api.met.no` | CC BY 4.0, wymaga nagłówka User-Agent z identyfikacją |
-| Stacje PL | IMGW `https://danepubliczne.imgw.pl/api/data/synop` | Bez klucza, JSON. NIEZWERYFIKOWANE: czy podaje grubość pokrywy |
-| Stacje CZ | ČHMÚ `https://opendata.chmi.cz` | Pola śniegu SCE, SVH, SCEdif (dzienne), SCEa/SVHa (10-min). Licencja do sprawdzenia |
-| Stacje SK | SHMÚ `https://opendata.shmu.sk` | Otwarte od 06.2025. Licencja do sprawdzenia |
+| Stacje PL | IMGW przez OGIMET (depesze SYNOP, grupa 4E'sss o 06 UTC), `stations.py` | API IMGW nie podaje grubości pokrywy (sprawdzone 13.12.2026). Współrzędne w `data/stations.json` |
+| Stacje CZ | ČHMÚ `opendata.chmi.cz/meteorology/climate/recent/data/daily/` | SCE (pokrywa), SNO (świeży) dziennie o 06 UTC, opóźnienie 1-2 dni. Pliki 10-min nie mają śniegu |
+| Stacje SK | SHMÚ `opendata.shmu.sk/meteorology/climate/now/data/` | CC BY 4.0. Stacje automatyczne co minutę, pole `sneh_pokr`. Współrzędne (WMO OSCAR) w `data/stations.json` |
 | Lawiny SK | EAWS JSON `https://static.avalanche.report/eaws_bulletins/{data}/{data}-SK.json` | Format zgodny z CAAML v6, regiony SK-01..SK-08 |
 | Lawiny PL | EAWS JSON `{data}-PL.json` (GOPR: PL-01 Karkonosze, PL-02 Babia Góra, PL-03 Bieszczady) | Sprawdzone 12.12.2026. TOPR (Tatry) nie ma w archiwum EAWS: w aplikacji link do https://lawiny.topr.pl (region `manual`) |
 | Lawiny CZ | EAWS JSON `{data}-CZ.json` (Horská služba: CZ-04 Krkonoše, CZ-06 Jeseníky) | Sprawdzone 12.12.2026 |
@@ -81,6 +81,7 @@ alert łączący warunki śniegowe i lawinowe.
 ## Testy
 - Python: `python3 -m unittest discover -s tests`
 - JavaScript (funkcje rankingu i komunikatów): `node tests/run_js.js`
+- Pomiary: `stations.py` (najbliższa stacja do 40 km, ostrożnie powyżej 25 km lub 400 m różnicy wysokości), pary model/pomiar w `pairs.json` (Supabase). Pomiar nie wpływa na ranking (13.12.2026).
 - `places.json`: 9. pole to region EAWS (np. `SK-05`), `manual` (komunikat tylko na stronie źródła) albo `null` (brak komunikatu dla rejonu).
 
 ## Sprint 0 i kolejność prac

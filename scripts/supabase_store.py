@@ -7,7 +7,7 @@ SUPABASE_URL (np. https://abc.supabase.co) i SUPABASE_SECRET_KEY (sb_secret_... 
 
   python scripts/supabase_store.py fresh            -> wypisuje run=true|false (czy dziś trzeba pobrać dane)
   python scripts/supabase_store.py get usage.json   -> pobiera licznik zużycia (brak pliku to nie błąd)
-  python scripts/supabase_store.py put              -> wgrywa data.json.gz, places.json.gz, usage.json, status.json
+  python scripts/supabase_store.py put              -> wgrywa data.json.gz, places.json.gz, usage.json, pairs.json, status.json
 """
 import datetime, gzip, json, os, sys, urllib.error, urllib.request, zoneinfo
 from pathlib import Path
@@ -44,8 +44,9 @@ def put_all():
     data = json.loads((pub / 'data.json').read_text())
     for n in ('data.json', 'places.json'):
         _req('POST', n + '.gz', gzip.compress((pub / n).read_bytes(), 9, mtime=0), 'application/gzip')
-    if (ROOT / 'usage.json').exists():
-        _req('POST', 'usage.json', (ROOT / 'usage.json').read_bytes(), 'application/json')
+    for n in ('usage.json', 'pairs.json'):
+        if (ROOT / n).exists():
+            _req('POST', n, (ROOT / n).read_bytes(), 'application/json')
     status = {'at': data.get('at'), 'uploaded': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}
     _req('POST', 'status.json', json.dumps(status).encode(), 'application/json')
     print('Wgrano:', status)

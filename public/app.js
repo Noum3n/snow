@@ -12,6 +12,10 @@ if(LANG==='en'){document.documentElement.lang='en';
  const lim=document.getElementById('limit');if(lim.placeholder==='Dowolny')lim.placeholder='Any';
  const qq=document.getElementById('q');qq.placeholder=T(qq.placeholder);qq.setAttribute('aria-label',T(qq.getAttribute('aria-label')));
  document.getElementById('state').textContent=T('Pobieram prognozę…');}
+// przycisk języka w nagłówku: pokazuje drugi język, zapamiętuje wybór w telefonie i przeładowuje stronę
+(()=>{const top=document.querySelector('header .top');if(!top)return;
+ top.insertAdjacentHTML('beforeend','<button id="langBtn" class="acctbtn" type="button" aria-label="'+(LANG==='en'?'Polski':'English')+'">'+(LANG==='en'?'PL':'EN')+'</button>');
+ document.getElementById('langBtn').onclick=()=>{try{localStorage.setItem('gs.lang',JSON.stringify(LANG==='en'?'pl':'en'))}catch{}location.reload()};})();
 const kind=t=>t?(LANG==='en'?'Ski touring':'Skitury'):T('Ośrodek');
 const el=id=>document.getElementById(id);
 const day={},limit=el('limit'),originInput=el('start'),view=el('view');

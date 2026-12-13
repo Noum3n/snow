@@ -123,6 +123,7 @@ const visible = (p, s) => p.locator(s).isVisible();
   await page.click("form[data-g=login] [type=submit]");
   await page.waitForFunction(() => document.querySelector("#gate").hidden && /Data from/.test(document.querySelector("#state").textContent), null, { timeout: 15000 });
   const body = () => page.locator("body").innerText();
+  await page.click("#langBtn"); await page.waitForFunction(() => /Dane z/.test(document.querySelector("#state").textContent), null, { timeout: 15000 }); await page.click("#langBtn"); await page.waitForFunction(() => /Data from/.test(document.querySelector("#state").textContent), null, { timeout: 15000 }); ok(true, "przycisk języka w nagłówku");
   ok(/Best in the next 72 h/.test(await body()) && /Resorts/.test(await body()) && /Answer/.test(await body()), "EN: Odpowiedź");
   await page.screenshot({ path: path.join(SHOTS, "5-en-answer.png") });
   await page.click("nav.tabs [data-v=tydz]"); ok(/New snow/.test(await body()) && !/Świeży/.test(await page.locator("#view").innerText()), "EN: Tydzień");

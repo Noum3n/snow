@@ -289,6 +289,16 @@ limit.onchange=()=>{write(ui.mode,limit.value);render()};
 el('clear').onclick=()=>{limit.value='';limit.onchange()};
 limit.value=read(ui.mode)??'';
 window.addEventListener('pageshow',()=>{if(new Date().toLocaleDateString('sv-SE',{timeZone:tz})!==today)location.reload()});
+// Nowa wersja: ikonka na ekranie trzyma starą stronę w pamięci. Przy starcie i powrocie do aplikacji pobieramy stronę
+// z pominięciem pamięci (cache:'reload' odświeża też pamięć przeglądarki) i porównujemy numer wersji app.js?v=.
+const VER=(document.querySelector('script[src*="app.js?v="]')?.getAttribute('src').split('v=')[1])||'';
+let verAt=0;
+function checkVersion(){
+ if(!VER||Date.now()-verAt<60000)return;verAt=Date.now();
+ fetch(location.pathname,{cache:'reload'}).then(r=>r.ok?r.text():'').then(h=>{const m=h.match(/app\.js\?v=([\w.-]+)/);if(m&&m[1]!==VER)location.reload()}).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVersion()});
+setTimeout(checkVersion,3000);
 async function get(url){
  // wersja z logowaniem: prognoza i katalog z prywatnego magazynu Supabase (auth.js)
  if(window.GS?.locked&&(url==='places.json'||url==='data.json'))return GS.file(url);

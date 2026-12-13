@@ -11,6 +11,14 @@ mode=$(python3 -c "import json;print(json.load(open('$src/deploy/supabase.json')
 cfg=$(python3 -c "import json;c=json.load(open('$src/deploy/supabase.json'));print(\"window.GS_CFG={url:'%s',key:'%s'};\"%(c['url'],c['publishable_key']))")
 open_cfg="window.GS_CFG={url:'',key:''};"
 files=(index.html app.js auth.js config.js supabase.js manifest.webmanifest peak.svg)
+# deploy/publish.sh <snow-checkout> --beta : only (re)builds the test copy under /beta/ (login version),
+# the main address stays as it is. Remove the folder public/beta in the checkout when done.
+if [ "${2:-}" = --beta ]; then
+  rm -rf "$dst/public/beta"; mkdir -p "$dst/public/beta"
+  for f in "${files[@]}"; do cp "$src/public/$f" "$dst/public/beta/"; done
+  echo "$cfg" > "$dst/public/beta/config.js"
+  exit 0
+fi
 mkdir -p "$dst/public" "$dst/tests" "$dst/.github/workflows"
 rm -rf "$dst/public/preview"
 for f in "${files[@]}"; do cp "$src/public/$f" "$dst/public/"; done

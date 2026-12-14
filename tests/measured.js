@@ -10,3 +10,10 @@ r=measuredFor(meas,1,row,'2026-12-13');
 if(r.state!=='none'||r.errors.SK!=='URLError')throw Error('no station');
 if(measuredFor(undefined,0,row,'2026-12-13').state!=='old')throw Error('data without measurements');
 if(measuredFor(meas,0,undefined,'2026-12-13').here!==null)throw Error('no model is not zero');
+const L=[['Jasna Low Tatras','SK',48.9512,19.58948,1473,'x','https://www.jasna.sk/','Zjazdowe',null,1],
+ ['Chopok • Niżne Tatry','SK',48.9447,19.5902,1900,'x','https://www.laviny.sk/','Skitury','SK-05',1],
+ ['Alpalouka','CZ',49.15618,13.23178,918,'x','https://openskimap.org/?obj=1','Zjazdowe',null,1]];
+let k=placeLinks(L,1).map(l=>l.k).join();
+if(k!=='near,cams'||placeLinks(L,1)[0].url!=='https://www.jasna.sk/')throw Error('tour gets nearest resort '+k);
+if(placeLinks(L,0).map(l=>l.k).join()!=='site,cams')throw Error('resort site');
+if(placeLinks(L,2).map(l=>l.k).join()!=='map,search,cams')throw Error('openskimap only');

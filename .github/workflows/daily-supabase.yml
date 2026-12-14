@@ -1,7 +1,7 @@
 # Wersja z logowaniem: codziennie pobiera prognozę i komunikaty lawinowe i wgrywa je do prywatnego
 # magazynu Supabase (tylko dla zalogowanych członków). Nic nie trafia na publiczną stronę ani do repo.
 # Sekrety tego repo (Settings > Secrets and variables > Actions): SUPABASE_URL, SUPABASE_SECRET_KEY.
-# Bez sekretów zadanie nic nie robi. Codzienne wgranie utrzymuje też darmowy projekt Supabase aktywnym.
+# Bez sekretów zadanie nic nie robi. Codzienne wgranie utrzymuje też darmowy projekt Supabase aktywnym. 
 name: daily-supabase
 on:
   schedule:

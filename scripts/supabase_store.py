@@ -63,7 +63,8 @@ def fresh():
     try:
         st = json.loads(_req('GET', 'status.json'))
         at = datetime.datetime.fromisoformat(st['at'])
-        ok = at.astimezone(tz).date() == now.date()
+        # Data from tonight's late run (before 04:00) is not this morning's data.
+        ok = at.astimezone(tz) >= now.replace(hour=4, minute=0, second=0, microsecond=0)
     except Exception:
         ok = False
     print('run=' + ('false' if ok else 'true'))

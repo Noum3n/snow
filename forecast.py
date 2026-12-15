@@ -132,6 +132,7 @@ def update():
     data = snapshot(places, fetch(places), now)
     data['avalanche'] = avalanche(now)
     try:
+        time.sleep(60)                        # Open-Meteo allows about 600 locations a minute
         model = st.model_at_stations(meas['stations'])
         for s, m in zip(meas['stations'], model): s['model'] = m
         print('Pairs kept:', st.add_pairs(ROOT/'pairs.json', meas['stations'], model, now.date().isoformat()))

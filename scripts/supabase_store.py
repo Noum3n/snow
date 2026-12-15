@@ -54,10 +54,16 @@ def put_all():
 
 def fresh():
     tz = zoneinfo.ZoneInfo('Europe/Warsaw')
+    now = datetime.datetime.now(tz)
+    if now.hour < 4:
+        # GitHub sometimes starts scheduled runs many hours late. A run in the night would use up the
+        # day's only download (usage.json) before the morning model and station measurements exist.
+        print('run=false')
+        return
     try:
         st = json.loads(_req('GET', 'status.json'))
         at = datetime.datetime.fromisoformat(st['at'])
-        ok = at.astimezone(tz).date() == datetime.datetime.now(tz).date()
+        ok = at.astimezone(tz).date() == now.date()
     except Exception:
         ok = False
     print('run=' + ('false' if ok else 'true'))

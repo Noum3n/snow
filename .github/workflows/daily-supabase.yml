@@ -9,6 +9,11 @@ on:
     - cron: '39 5 * * *'   # zapasowe: 06:39
     - cron: '15 7 * * *'   # zapasowe: 08:15
   workflow_dispatch:
+    inputs:
+      auto:
+        description: 'Wywołanie automatyczne (Supabase pg_cron): pomiń, jeśli dzisiejsze dane już są'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,7 +37,7 @@ jobs:
         name: Czy dziś trzeba pobrać dane
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then echo "Brak sekretów Supabase, pomijam."; echo run=false >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
           python scripts/supabase_store.py fresh >> "$GITHUB_OUTPUT"
       - name: Testy
         if: steps.fresh.outputs.run == 'true'

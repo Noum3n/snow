@@ -98,4 +98,11 @@ Wzór: apka siłka (Noum3n/gym-tracker). Pełna blokada, osobny projekt Supabase
 - Strona: `public/auth.js` (logowanie, konto, panel admina, PL/EN), `public/config.js` (url i klucz publishable; pusty = wersja otwarta), `public/supabase.js` (supabase-js z `vendor/`). Test: `DATA_DIR=<folder z data.json i places.json> node tests/web/test_login.js`.
 - Dane: `.github/workflows/daily-supabase.yml` w tym repo (sekrety SUPABASE_URL, SUPABASE_SECRET_KEY) wgrywa `data.json.gz`, `places.json.gz`, `usage.json`, `status.json` przez `scripts/supabase_store.py`.
 - Publikacja: `deploy/supabase.json` pole `mode`: open (jak dotąd), preview (logowanie pod /preview/), locked (logowanie wszędzie, publiczne repo bez danych, `deploy/pages.yml` zamiast daily.yml).
+- Od 17.12.2026 jedno publiczne repo: `.github/workflows/pages.yml` w tym repo buduje stronę przez `deploy/publish.sh` i publikuje na GitHub Pages (tylko gdy repo jest publiczne). Repo Noum3n/snow do archiwizacji.
 - Faza 2 (później): publiczny link z obowiązkową rejestracją.
+
+## Bezpieczeństwo (repo publiczne, 17.12.2026)
+- Nigdy nie commitować kluczy tajnych, tokenów ani haseł. Sekrety tylko w Settings > Secrets (GitHub) i w Vault (Supabase).
+- Każda nowa tabela w schemacie `public`: `enable row level security` i `revoke ... from anon`. Nowe funkcje `security definer`: jawny `revoke ... from public, anon, authenticated`, potem tylko potrzebne `grant`.
+- Workflowy: bez `pull_request_target`, wartości `${{ inputs.* }}` przekazywać przez `env`, nie wklejać do `run`.
+- Bez adresów e-mail, list zaproszeń i adresu domowego w plikach repo.

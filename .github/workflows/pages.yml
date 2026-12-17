@@ -1,0 +1,48 @@
+# Strona na GitHub Pages budowana prosto z tego repo (jedno repo zamiast snow-app + snow).
+# Działa tylko, gdy repo jest publiczne (darmowy GitHub nie publikuje Pages z prywatnego repo).
+# Na stronę trafia sam kod aplikacji i ekran logowania (deploy/publish.sh, tryb z deploy/supabase.json).
+# Prognoza i katalog są tylko w prywatnym magazynie Supabase (zadanie daily-supabase).
+# Brak sekretów: to zadanie nie używa żadnego sekretu repo.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ['public/**', 'deploy/**', 'tests/*.js', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tests/run_js.js
+      - name: Zbuduj stronę
+        run: |
+          bash deploy/publish.sh "$RUNNER_TEMP/site"
+          test ! -e "$RUNNER_TEMP/site/public/data.json"
+          test ! -e "$RUNNER_TEMP/site/public/places.json"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site/public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

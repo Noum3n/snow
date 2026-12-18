@@ -2,7 +2,7 @@
 // Usage: node tests/run_js.js
 const fs=require('fs'),path=require('path');
 const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
-const pure=app.slice(app.indexOf('function metrics('),app.indexOf('function avalancheBox('));
+const pure=app.slice(app.indexOf('const LOW_SNOW='),app.indexOf('function avalancheBox('));
 for(const t of ['metrics.js','avalanche.js','measured.js']){
  new Function("const tz='Europe/Warsaw',T=s=>s,LOC='pl-PL',LANG='pl';"+pure+fs.readFileSync(path.join(__dirname,t),'utf8'))();
  console.log('OK',t);

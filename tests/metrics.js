@@ -35,10 +35,14 @@ if(!near(full(true,{fresh:0}).score,60)||!near(full(false,{fresh:0}).score,85))t
 if(!near(full(true,{depth:29}).score,0.6*(70+30*29/120)))throw Error('tour below 30');
 if(!near(full(true,{depth:14}).score,0.2*(70+30*14/120)))throw Error('tour below 15');
 if(!near(full(true,{depth:30}).score,70+30*30/120))throw Error('tour at 30');
-if(!near(full(false,{depth:9}).score,0.8*(80+20*9/120))||!full(false,{depth:9}).lowSnow||full(false,{depth:10}).lowSnow)throw Error('resort low snow');
+// Resorts 19.12.2026: limit from ×0.2 at 0 cm to ×1 at 20 cm.
+if(!near(full(false,{depth:0}).score,0.2*80))throw Error('resort no snow');
+if(!near(full(false,{depth:10}).score,0.6*(80+20*10/120))||!full(false,{depth:19}).lowSnow||full(false,{depth:20}).lowSnow)throw Error('resort low snow');
+if(!near(full(false,{depth:20}).score,80+20*20/120))throw Error('resort at 20');
+{const g=full(false,{fresh:0,vis:10000,gust:0,depth:0});if(g.score>20)throw Error('no snow above 20');}
 if(full(true,{depth:5}).lowSnow)throw Error('low snow note only for resorts');
 if(!near(full(true,{gust:61}).score,0.6*(90+10*(1-61/90))))throw Error('gust 60');
 if(!near(full(true,{gust:81}).score,0.2*(90+10*(1-81/90))))throw Error('gust 80');
 if(!near(full(false,{temperature:4}).score,0.7*(75+25*(1-8/14)))||!near(full(true,{temperature:4}).score,90+10*(1-8/14)))throw Error('warm');
 const both=full(false,{depth:5,gust:85,temperature:5});
-if(!near(both.factor,0.8*0.2*0.7)||both.caps.length!==3)throw Error('limits multiply');
+if(!near(both.factor,0.4*0.2*0.7)||both.caps.length!==3)throw Error('limits multiply');

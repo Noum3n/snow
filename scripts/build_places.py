@@ -13,6 +13,12 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parent.parent
 STOP = {'ski','skiareal','areal','stok','stacja','narciarska','osrodek','narciarski','centrum','resort','station',
         'lyziarske','stredisko','lyzarsky','lyzarske','park','skicentrum','wyciag','wyciagi','vlek','vleky'}
+# Hand-picked display names (OpenSkiData id -> name), where the OSM name lacks the place people search for.
+RENAME = {
+    '0f8835a2f4fdcb5d19a63c665a77e9e99f8aa42a': 'Białka Tatrzańska, Kotelnica',  # OSM: Ośrodek Narciarski Kotelnica Białczańska
+    '8b6382d950dbe292a61fb14da0df2ee89f0fc958': 'Białka Tatrzańska, Kaniówka',
+    'fa15c1df1603abe1cd5d058c8b6b64de459c8fcf': 'Białka Tatrzańska, Bania',
+}
 
 def km(a, b):
     la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
@@ -42,6 +48,7 @@ def merge(rs):
     return kept
 
 def name(r):
+    if r['id'] in RENAME: return RENAME[r['id']]
     n = (r['name'] or '').split(', ')[0].strip()
     return n or ('Wyciąg, ' + r['locality'] if r.get('locality') else 'Wyciąg bez nazwy, ' + (r.get('region') or r['country']))
 

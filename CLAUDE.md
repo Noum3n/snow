@@ -101,6 +101,13 @@ Wzór: apka siłka (Noum3n/gym-tracker). Pełna blokada, osobny projekt Supabase
 - Od 17.12.2026 jedno publiczne repo: `.github/workflows/pages.yml` w tym repo buduje stronę przez `deploy/publish.sh` i publikuje na GitHub Pages (tylko gdy repo jest publiczne). Repo Noum3n/snow do archiwizacji.
 - Faza 2 (później): publiczny link z obowiązkową rejestracją.
 
+## Powiadomienia o opadach (21.12.2026, Notion GS-12)
+- Web Push dla PWA z ekranu początkowego (iOS 16.4+), dla wszystkich zaproszonych. Ustawienia na koncie: ulubione miejsca, okolica wg czasu dojazdu (telefon wysyła tylko listę nazw miejsc, bez adresu startu), rodzaj, próg.
+- Próg: domyślnie 15 cm w 48 h, przy pokrywie od 30 cm wystarczy 10 cm (archiwum Open-Meteo 2019-2026: 10 cm ok. 3-9 razy na zimę w jednym miejscu, 15 cm 1,5-4, 20 cm 1-2).
+- Baza: `supabase/migrations/0004_snow_alerts.sql` (alert_settings, push_subscriptions, alert_log, push_keys). Klucze VAPID tworzy `scripts/alerts.py` przy pierwszym uruchomieniu i trzyma w push_keys (tylko klucz tajny). Testy: `supabase/tests/test_alerts.sql`, `tests/test_alerts.py`, sekcja 6 w `tests/web/test_login.js`.
+- Wysyłka: krok „Powiadomienia o opadach” w `daily-supabase.yml`, tylko 6:30-21:00, raz na śnieżycę, jedno powiadomienie na osobę. Test: workflow_dispatch z `test=true`.
+- Strona: `public/alerts.js` (dzwonek w nagłówku, przycisk w szczegółach miejsca), `public/sw.js` (tylko powiadomienia, bez pamięci podręcznej). Link `?miejsce=<nazwa>&dzien=<data>` otwiera miejsce.
+
 ## Bezpieczeństwo (repo publiczne, 17.12.2026)
 - Nigdy nie commitować kluczy tajnych, tokenów ani haseł. Sekrety tylko w Settings > Secrets (GitHub) i w Vault (Supabase).
 - Każda nowa tabela w schemacie `public`: `enable row level security` i `revoke ... from anon`. Nowe funkcje `security definer`: jawny `revoke ... from public, anon, authenticated`, potem tylko potrzebne `grant`.

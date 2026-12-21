@@ -10,7 +10,7 @@ src="$(cd "$(dirname "$0")/.." && pwd)"; dst="$1"
 mode=$(python3 -c "import json;print(json.load(open('$src/deploy/supabase.json'))['mode'])")
 cfg=$(python3 -c "import json;c=json.load(open('$src/deploy/supabase.json'));print(\"window.GS_CFG={url:'%s',key:'%s'};\"%(c['url'],c['publishable_key']))")
 open_cfg="window.GS_CFG={url:'',key:''};"
-files=(index.html app.js auth.js config.js supabase.js manifest.webmanifest peak.svg)
+files=(index.html app.js auth.js alerts.js sw.js config.js supabase.js manifest.webmanifest peak.svg)
 # deploy/publish.sh <snow-checkout> --beta : only (re)builds the test copy under /beta/ (login version),
 # the main address stays as it is. Remove the folder public/beta in the checkout when done.
 if [ "${2:-}" = --beta ]; then

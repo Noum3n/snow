@@ -308,7 +308,7 @@ function showPlace(i,di,keep){
  const factors=m?[T('Opad 24 h · ')+f1(m.fresh)+' cm',T('Pokrywa · ')+Math.round(m.depth)+' cm',T('Porywy · ')+Math.round(m.gust)+' km/h',T('Widoczność · ')+f1(m.vis/1000)+' km',T('Temperatura · ')+Math.round(m.temp)+'°C'].map((name,j)=>
  '<div class="line"><span>'+name+'</span><meter min="0" max="'+m.weights[j]+'" value="'+m.points[j]+'"></meter><b>'+f1(m.points[j])+' / '+m.weights[j]+'</b></div>').join('')+capsText(m):'';
  dialog.innerHTML='<div class="hero"><button id="close" aria-label="Zamknij">×</button><small>'+kind(tour)+' · '+p[1]+' · '+p[4]+' m'+(t.mins?T(' · dojazd ')+minsText(t):'')+'</small><h2 id="placeName">'+esc(p[0])+'</h2><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(day.value)).toUpperCase()+(di>=3?T(' · PROGNOZA WSTĘPNA'):'')+'</div>'+
- (m?'<strong>'+f1(m.fresh)+T('</strong> cm świeżego śniegu<br>')+Math.round(m.depth)+T(' cm pokrywy · ')+Math.round(m.temp)+T('° o 9:00'):T('Brak pełnej prognozy'))+'<br><small>'+esc(message)+'</small></div>'+lowSnowNote(m)+week8(i,di,tour)+blocksBox(i)+
+ (m?'<strong>'+f1(m.fresh)+T('</strong> cm świeżego śniegu<br>')+Math.round(m.depth)+T(' cm pokrywy · ')+Math.round(m.temp)+T('° o 9:00'):T('Brak pełnej prognozy'))+'<br><small>'+esc(message)+'</small></div>'+lowSnowNote(m)+(window.GSA?GSA.placeButton(p[0]):'')+week8(i,di,tour)+blocksBox(i)+
  measuredBox(i)+(tour?avalancheBox(p):'')+'<div class="dbox"><p class="note">'+(tour?T('Ranking nie ocenia bezpieczeństwa. Sprawdź aktualny komunikat lawinowy i dostępność trasy.'):T('Śnieg naturalny z modelu. Sprawdź otwarcie tras u operatora.'))+'</p>'+'<a target="_blank" rel="noopener" href="'+url+T('">Dojazd ↗</a></div>')+linksBox(i)+
  (hourly?T('<div class="dbox"><h3>Prognoza godzinowa</h3><small>Temperatura · opad śniegu w godzinę · porywy</small><div class="hourly">')+hourly+'</div></div>':'')+
  (m?T('<div class="dbox"><h3>Wynik warunków · ')+Math.round(m.score)+'/100</h3>'+factors+T('<p class="note">Maksimum za 20 cm opadu, 120 cm pokrywy, brak porywów, widoczność 10 km i -4°C. Limity mnożą cały wynik: mało śniegu (skitury poniżej 30 cm ×0,6, poniżej 15 cm ×0,2; zjazdowe od ×0,2 przy 0 cm do ×1 przy 20 cm), porywy powyżej 60 km/h ×0,6, powyżej 80 km/h ×0,2, zjazdowe powyżej +3°C ×0,7. Dane z 9:00, porywy maksymalne od 9:00 do 15:00. Wynik nie ocenia bezpieczeństwa ani dostępności tras.</p></div>'):'')+
@@ -358,7 +358,7 @@ view.addEventListener('click',ev=>{
 });
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{ui.mode=b.dataset.mode;write('mode',ui.mode);ui.cell=null;ui.mapSel=null;limit.value=read(ui.mode)??'';render()});
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{ui.view=b.dataset.v;write('view',ui.view);render();scrollTo(0,0)});
-originInput.onchange=()=>{write('start',originInput.value);locate().then(render)};
+originInput.onchange=()=>{write('start',originInput.value);locate().then(()=>{render();window.GSA?.dataReady()})};
 limit.onchange=()=>{write(ui.mode,limit.value);render()};
 el('clear').onclick=()=>{limit.value='';limit.onchange()};
 limit.value=read(ui.mode)??'';
@@ -418,7 +418,15 @@ async function load(){
   x=stale;
  }
  if(av&&!x.avalanche)x.avalanche=av;
- data=x;message=(x===stale?T('Dane nieaktualne, z '):T('Dane z '))+new Date(x.at).toLocaleString(LOC,{timeZone:tz,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});render();
+ data=x;window.GSApp.ready=true;message=(x===stale?T('Dane nieaktualne, z '):T('Dane z '))+new Date(x.at).toLocaleString(LOC,{timeZone:tz,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});render();
 }
-(window.GS?GS.ready:Promise.resolve()).then(load).catch(()=>{message=T('Nie udało się pobrać danych. Sprawdź połączenie i odśwież stronę.');render()});
+// Powiadomienia (alerts.js): lista miejsc w okolicy liczona w telefonie, bez wysyłania adresu startu.
+window.GSApp={ready:false,placesWithin(min,kinds){if(!origin)return [];return places.filter(p=>p[9]!==0&&(kinds==='both'||!kinds||p[7]===kinds)).filter(p=>{const t=travel(p);return t.mins&&t.mins<=min}).map(p=>p[0])}};
+// Link z powiadomienia: ?miejsce=<nazwa>&dzien=<RRRR-MM-DD> otwiera szczegóły tego miejsca.
+function openFromLink(){
+ const u=new URL(location.href),name=u.searchParams.get('miejsce');if(!name)return;
+ u.searchParams.delete('miejsce');const d=u.searchParams.get('dzien');u.searchParams.delete('dzien');history.replaceState(null,'',u.pathname+u.search+u.hash);
+ const i=places.findIndex(p=>p[0]===name);if(i>=0)showPlace(i,Math.max(0,dates.indexOf(d)));
+}
+(window.GS?GS.ready:Promise.resolve()).then(load).then(()=>{openFromLink();window.GSA?.dataReady()}).catch(()=>{message=T('Nie udało się pobrać danych. Sprawdź połączenie i odśwież stronę.');render()});
 (function(){const t=document.querySelector('header .top');if(!t||!window.ResizeObserver)return;const f=()=>document.documentElement.style.setProperty('--toph',t.offsetHeight+'px');new ResizeObserver(f).observe(t);f()})();

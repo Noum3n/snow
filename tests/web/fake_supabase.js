@@ -9,7 +9,7 @@ const CODE_ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.randomBytes(10), b => CODE_ALPHA[b % CODE_ALPHA.length]).join("");
 
 function createFake() {
-  const db = { users: [], app_settings: { id: 1, max_members: 25, invite_days: 7 }, members: [], invites: [], plans: [], user_settings: [],
+  const db = { users: [], alert_settings: {}, push_subscriptions: [], app_settings: { id: 1, max_members: 25, invite_days: 7 }, members: [], invites: [], plans: [], user_settings: [],
     sessions: [], swaps: [], videos: [], feedback: [], password_resets: [], plan_history: [], log: [] };
   const opt = { noHistory: false };   // true = migracja 0007 jeszcze nieuruchomiona
   const userPub = u => ({ id: u.id, aud: "authenticated", role: "authenticated", email: u.email, email_confirmed_at: u.created_at, phone: "",
@@ -75,6 +75,15 @@ function createFake() {
       return [...db.feedback].reverse().map(f => { const m = member(f.user_id) || {}, u = db.users.find(x => x.id === f.user_id) || {};
         return { id: f.id, created_at: f.created_at, text: f.text, done_at: f.done_at, email: u.email || null, display_name: m.display_name || null, admin_label: m.admin_label || null } }); },
     admin_feedback_done(uid, a) { if (!isAdmin(uid)) throw err(400, "forbidden", "P0001"); const f = db.feedback.find(x => x.id === a.p_id); if (f) f.done_at = a.p_done ? new Date().toISOString() : null; return null; },
+    // powiadomienia o opadach (0004_snow_alerts.sql)
+    get_alert_settings(uid) { const m = member(uid); if (!m || m.blocked) throw err(400, "forbidden", "P0001");
+      const s = db.alert_settings[uid]; return { saved: !!s, enabled: true, threshold_cm: 15, base_threshold_cm: 10, base_depth_cm: 30, kinds: "both", lang: "pl", favourites: [], area_minutes: null,
+        ...(s || {}), area_count: (s && s.area_places || []).length, devices: db.push_subscriptions.filter(x => x.user_id === uid).length, vapid: "BOr1EgeRfJ0vH4IjQ5e4l1Ob2A0bVZ8l0J3QWm2Q6m3o0u3t4bH3cE7fN1sQ9yX2k5a8w1r4t7y0u3i6o9p2s5v8" }; },
+    save_alert_settings(uid, a) { const m = member(uid); if (!m || m.blocked) throw err(400, "forbidden", "P0001");
+      const s = db.alert_settings[uid] = db.alert_settings[uid] || {}; for (const [k, v] of Object.entries(a.p || {})) s[k] = Array.isArray(v) ? [...new Set(v)] : v; return null; },
+    save_push_subscription(uid, a) { const m = member(uid); if (!m || m.blocked) throw err(400, "forbidden", "P0001");
+      db.push_subscriptions = db.push_subscriptions.filter(x => x.endpoint !== a.p_endpoint).concat({ endpoint: a.p_endpoint, user_id: uid }); return null; },
+    delete_push_subscription(uid, a) { db.push_subscriptions = db.push_subscriptions.filter(x => !(x.endpoint === a.p_endpoint && x.user_id === uid)); return null; },
     reset_password_with_code(uid, a) { if (!a.p_password || a.p_password.length < 8) return "weak";
       const u = db.users.find(x => x.email === String(a.p_email).trim().toLowerCase()); const r = db.password_resets.find(x => x.code === String(a.p_code).trim().toUpperCase());
       if (!r || !u || r.user_id !== u.id) return "invalid"; if (r.used_at) return "used"; if (new Date(r.expires_at) < new Date()) return "expired";

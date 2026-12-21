@@ -7,6 +7,7 @@ SUPABASE_URL (np. https://abc.supabase.co) i SUPABASE_SECRET_KEY (sb_secret_... 
 
   python scripts/supabase_store.py fresh            -> wypisuje run=true|false (czy dziś trzeba pobrać dane)
   python scripts/supabase_store.py get usage.json   -> pobiera licznik zużycia (brak pliku to nie błąd)
+  python scripts/supabase_store.py getgz data.json -> pobiera data.json.gz i rozpakowuje do public/data.json
   python scripts/supabase_store.py put              -> wgrywa data.json.gz, places.json.gz, usage.json, pairs.json, status.json
 """
 import datetime, gzip, json, os, sys, urllib.error, urllib.request, zoneinfo
@@ -76,6 +77,10 @@ if __name__ == '__main__':
         put_all()
     elif cmd == 'get':
         print('pobrano' if get(sys.argv[2], ROOT / sys.argv[2]) else 'brak pliku', sys.argv[2])
+    elif cmd == 'getgz':
+        n = sys.argv[2]
+        (ROOT / 'public' / n).write_bytes(gzip.decompress(_req('GET', n + '.gz')))
+        print('pobrano', n)
     elif cmd == 'fresh':
         fresh()
     else:

@@ -6,7 +6,7 @@ const { createFake } = require("./fake_supabase.js");
 const PUB = path.resolve(__dirname, "../../public"), DATA = process.env.DATA_DIR || PUB;
 const SHOTS = process.env.SHOTS || path.join(require("os").tmpdir(), "snow-login-shots");
 fs.mkdirSync(SHOTS, { recursive: true });
-const APP = "http://app.test/snow/", SB = "fake.supabase.co";
+const APP = "https://app.test/snow/", SB = "fake.supabase.co";
 const fake = createFake();
 const files = { "data.json.gz": zlib.gzipSync(fs.readFileSync(path.join(DATA, "data.json"))), "places.json.gz": zlib.gzipSync(fs.readFileSync(path.join(DATA, "places.json"))) };
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", svg: "image/svg+xml", webmanifest: "application/manifest+json", json: "application/json" };
@@ -18,8 +18,8 @@ const admin = fake.addUser("admin@example.com", "HasloAdmina1");
 fake.db.members.push({ user_id: admin.id, display_name: "Admin", is_admin: true, blocked: false, invited_by: null, invites_left: 0, created_at: new Date().toISOString(), last_seen_at: null, admin_label: "" });
 fake.addUser("obcy@example.com", "HasloObcego1");
 
-async function ctx(browser) {
-  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "pl-PL", timezoneId: "Europe/Warsaw" });
+async function ctx(browser, dsf) {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: dsf || 1, locale: "pl-PL", timezoneId: "Europe/Warsaw" });
   await c.route("**/*", async route => {
     const req = route.request(), url = new URL(req.url());
     if (url.host === "app.test") { let p = url.pathname.replace(/^\/snow\//, "") || "index.html";
@@ -139,6 +139,40 @@ const visible = (p, s) => p.locator(s).isVisible();
   await page.click("#acctBtn"); await page.click("#acbody [data-lang=pl]");
   await page.waitForFunction(() => /Dane z/.test(document.querySelector("#state").textContent), null, { timeout: 15000 });
   ok(/Najlepiej/.test(await body()), "przełączenie z Konta na PL");
+  await c.close();
+
+  // 6. powiadomienia o opadach: ustawienia, ulubione w szczegółach miejsca, link z powiadomienia
+  ({ c, page } = await ctx(browser, 2));
+  await c.grantPermissions(["notifications"], { origin: "https://app.test" });
+  // Chromium bez okna zgłasza powiadomienia jako zablokowane; udajemy stan jak w nowym iPhonie (jeszcze nie pytano)
+  await page.addInitScript(() => { try { Object.defineProperty(Notification, "permission", { get: () => "default" }) } catch (e) { } });
+  await page.goto(APP); await page.waitForSelector("form[data-g=login]");
+  await page.fill("input[name=email]", "admin@example.com"); await page.fill("input[name=password]", "HasloAdmina1");
+  await page.click("form[data-g=login] [type=submit]");
+  await page.waitForFunction(() => document.querySelector("#gate").hidden && /Dane z/.test(document.querySelector("#state").textContent), null, { timeout: 15000 });
+  ok(await page.locator("#alertBtn").isVisible(), "dzwonek w nagłówku");
+  await page.click("#alertBtn"); await page.waitForSelector("#albody form[data-al=save]");
+  const al = await page.locator("#albody").innerText();
+  ok(/Opad w 48 h co najmniej/.test(al) && /Okolica/i.test(al) && /Ulubione miejsca/i.test(al) && /Włącz powiadomienia/.test(al), "okno ustawień powiadomień");
+  ok(!/[\u2013\u2014]/.test(al), "bez pauz i półpauz");
+  await page.screenshot({ path: path.join(SHOTS, "6-alerts-settings.png") });
+  await page.selectOption("#albody select[name=threshold_cm]", "10"); await page.selectOption("#albody select[name=area_minutes]", "120");
+  await page.click("#albody form[data-al=save] [type=submit]"); await page.waitForSelector("#albody .msg.ok");
+  const st = fake.db.alert_settings[admin.id];
+  ok(st.threshold_cm === 10 && st.area_minutes === 120, "próg i okolica zapisane");
+  ok(Array.isArray(st.area_places) && st.area_places.length > 5 && !("origin" in st) && !JSON.stringify(st).includes("50.015"), "okolica jako lista " + (st.area_places || []).length + " nazw, bez adresu startu");
+  await page.screenshot({ path: path.join(SHOTS, "6-alerts-saved.png") });
+  await page.click("#alerts [data-close=alerts]");
+  await page.click("#view [data-open]"); await page.waitForSelector("dialog[open] [data-alfav]");
+  const nm = await page.locator("dialog [data-alfav]").getAttribute("data-alfav");
+  await page.click("dialog [data-alfav]"); await page.waitForSelector("dialog [data-alfav][aria-pressed=true]");
+  ok(fake.db.alert_settings[admin.id].favourites.includes(nm), "ulubione z karty miejsca: " + nm);
+  await page.screenshot({ path: path.join(SHOTS, "6-place-favourite.png") });
+  await page.keyboard.press("Escape");
+  await page.goto(APP + "?miejsce=" + encodeURIComponent(nm) + "&dzien=" + new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" }));
+  await page.waitForSelector("dialog[open]", { timeout: 15000 });
+  ok((await page.locator("#placeName").innerText()) === nm && /JUTRO/.test(await page.locator("dialog .hero").innerText()), "link z powiadomienia otwiera miejsce na właściwy dzień");
+  ok(!page.url().includes("miejsce="), "link usunięty z paska adresu");
   await c.close();
   await browser.close();
   console.log(fails ? `\n${fails} FAIL` : "\nWszystkie testy logowania przeszły"); process.exit(fails ? 1 : 0);

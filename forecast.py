@@ -21,7 +21,7 @@ def save(path, data):
     tmp.write_text(json.dumps(data, ensure_ascii=False))
     tmp.replace(path)
 
-LIMIT_DAY, LIMIT_MONTH = 1500, 300000   # Open-Meteo free tier: 10 000 calls a day
+LIMIT_DAY, LIMIT_MONTH = 2000, 300000   # Open-Meteo free tier: 10 000 calls a day; a full day is about 1500
 CHUNK = 100
 DIGITS = dict(snowfall=1, snow_depth=2, temperature_2m=1, wind_speed_10m=0, wind_gusts_10m=0, visibility=-2)
 
@@ -79,6 +79,36 @@ def fetch(places, opener=urlopen, pause=20):
             for i, r in zip(part, res): rows[i] = r
     return rows
 
+LEVEL_MIN = 100   # resorts lower than this (m from bottom to top) get no separate bottom and top forecast
+
+def level_points(places):
+    """Bottom and top of every ranked resort with known heights: [place index, bottom row, top row]."""
+    out = []
+    for i, p in enumerate(places):
+        lo, hi = (p[10] if len(p) > 10 and p[10] else (None, None))
+        if p[9] and lo is not None and hi - lo >= LEVEL_MIN:
+            out.append((i, [*p[:4], lo], [*p[:4], hi]))
+    return out
+
+def level_days(row, days):
+    """[fresh snow cm, snow depth cm, temperature] at 9:00 per day, counted like metrics() in app.js; None = no data."""
+    h, out = row.get('hourly') or {}, []
+    times = h.get('time') or []
+    for d in days:
+        i = times.index(d + 'T09:00') if d + 'T09:00' in times else -1
+        snow = [num(v, 1) for v in (h.get('snowfall') or [])[i-23:i+1]] if i >= 23 else []
+        depth, temp = (num(h[k][i], n) if i >= 23 else None for k, n in (('snow_depth', 2), ('temperature_2m', 1)))
+        ok = len(snow) == 24 and None not in snow and depth is not None and temp is not None
+        out.append([round(sum(snow), 1), round(depth * 100), temp] if ok else None)
+    return out
+
+def levels(points, now, opener=urlopen, pause=20):
+    """Bottom and top forecast, same coordinates as the resort but its lowest and highest elevation."""
+    rows = fetch([q for _, lo, hi in points for q in (lo, hi)], opener, pause)
+    days = [(now.date() + timedelta(days=k)).isoformat() for k in range(8)]
+    return dict(days=days, at={str(i): [level_days(rows[2*k], days), level_days(rows[2*k+1], days)]
+                               for k, (i, _, _) in enumerate(points)})
+
 def bulletins(doc, fetched):
     """Reduce an EAWS (CAAML v6 JSON) file to what the app shows, per region."""
     out = {}
@@ -128,8 +158,19 @@ def update():
     places = json.loads((PUBLIC/'places.json').read_text())
     now = datetime.now(ZoneInfo('Europe/Warsaw'))
     meas = st.measured(places, now)          # never raises; errors are kept per country
-    reserve(ROOT/'usage.json',now.date().isoformat(),len(places)+len(meas['stations']))
+    points = level_points(places)
+    count = len(places) + len(meas['stations'])
+    if count + 2*len(points) > LIMIT_DAY:    # bottom and top are an extra: they never block the main forecast
+        print('Bottom and top skipped, daily limit:', count + 2*len(points))
+        points = []
+    reserve(ROOT/'usage.json',now.date().isoformat(),count+2*len(points))
     data = snapshot(places, fetch(places), now)
+    try:
+        if points:
+            time.sleep(20)
+            data['levels'] = levels(points, now)
+    except Exception as e:
+        print('Bottom and top failed:', type(e).__name__)
     data['avalanche'] = avalanche(now)
     try:
         time.sleep(60)                        # Open-Meteo allows about 600 locations a minute

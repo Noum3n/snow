@@ -7,6 +7,7 @@ const T=s=>LANG==='en'&&EN[s]||s;
 Object.assign(EN,{"<div class=\"dbox\"><h3>Informacje i kamery</h3>": "<div class=\"dbox\"><h3>Info and webcams</h3>", "Strona ośrodka": "Resort website", "Mapa ośrodka (OpenSkiMap)": "Resort map (OpenSkiMap)", "Szukaj strony ośrodka": "Search for the resort website", "Najbliższy ośrodek: ": "Nearest resort: ", "Szukaj kamer na żywo": "Search for live webcams"});
 Object.assign(EN,{" km stąd":" km away"," m wyżej":" m higher"," m niżej":" m lower","nieciągła pokrywa": "patchy snow cover", "ślad śniegu": "trace of snow", "wpływ sztucznego śnieżenia": "affected by snowmaking", "<div class=\"dbox\"><h3>Pomiar śniegu</h3>": "<div class=\"dbox\"><h3>Measured snow</h3>", "Brak stacji z pomiarem w promieniu 40 km.": "No station with a measurement within 40 km.", " Nie udało się pobrać: ": " Could not fetch: ", "pokrywy": "snow depth", "świeży ": "new ", "Stacja ": "Station ", "Model w tym miejscu: ": "Model at this place: ", "model na stacji: ": "model at the station: ", "Stacja daleko albo na innej wysokości. Porównuj ostrożnie.": "The station is far away or at a different height. Compare with care.", "Pomiar sprzed ": "Measured ", " dni.": " days ago.", "Pomiar ": "Measured ", ". Pomiar dotyczy punktu stacji, nie całej trasy ani stoku.": ". The measurement is for the station's spot, not the whole route or slope."});
 Object.assign(EN,{"Wyjazd z": "Start from", "Limit (min)": "Limit (min)", "Bez limitu": "No limit", "Czas jazdy szacowany z odległości (ok.). Dokładny czas wpiszesz w szczegółach miejsca.": "Drive time estimated from distance (approx.). Enter the exact time in the place details.", "Odpowiedź": "Answer", "Tydzień": "Week", "Mapa": "Map", "Szukaj w katalogu: ośrodek lub rejon": "Search the catalogue: resort or area", "Szukaj w katalogu": "Search the catalogue"});
+Object.assign(EN,{"Na dole": "Bottom", "W połowie": "Middle", "Na górze": "Top", "Dół i góra": "Bottom and top", "dół ": "bottom ", "góra ": "top ", "Świeży śnieg na dole i na górze": "New snow at the bottom and top", "Wynik i ranking liczone są dla połowy wysokości.": "The score and ranking use the middle elevation.", "Dla każdej wysokości model bierze najlepiej pasujący punkt w okolicy. Dlatego pokrywa bywa taka sama, a świeżego śniegu czasem wychodzi więcej na dole niż na górze.": "For each elevation the model uses the best matching point nearby. So snow depth is sometimes the same, and new snow is sometimes higher at the bottom than at the top.", "(w połowie wysokości)": "(middle elevation)"});
 // stałe teksty strony (index.html)
 if(LANG==='en'){document.documentElement.lang='en';
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.textContent));
@@ -59,6 +60,13 @@ function metrics(row,date,tour){
  if(!tour&&temp>3)caps.push(['warm',0.7]);
  const factor=caps.reduce((a,c)=>a*c[1],1);
  return {fresh,depth:cm,temp,gust:peak,wind,vis,weights,points,caps,factor,lowSnow:!tour&&cm<LOW_SNOW,score:factor*100*sum(points)/sum(weights)};
+}
+// Dół i góra ośrodka (data.levels z forecast.py): [świeży śnieg cm, pokrywa cm, temperatura] o 9:00 danego dnia; null = brak danych.
+function levelsFor(levels,p,i,date){
+ const at=levels?.at?.[i],k=levels?.days?.indexOf(date)??-1;
+ if(!at||!p[10]||k<0||!at[0][k]||!at[1][k])return null;
+ const row=(x,elev)=>({elev,fresh:x[0],depth:x[1],temp:x[2]});
+ return {low:row(at[0][k],p[10][0]),high:row(at[1][k],p[10][1])};
 }
 const LEVELS={low:[1,T('niski')],moderate:[2,T('umiarkowany')],considerable:[3,T('znaczny')],high:[4,T('wysoki')],very_high:[5,T('bardzo wysoki')],no_snow:[0,T('brak śniegu')],no_rating:[0,T('brak oceny')]};
 const PROBLEMS={new_snow:T('świeży śnieg'),wind_slab:T('śnieg przewiany'),persistent_weak_layers:T('słabe warstwy trwałe'),wet_snow:T('mokry śnieg'),gliding_snow:T('śnieg ślizgający się'),cornices:T('nawisy'),favourable_situation:T('sytuacja korzystna')};
@@ -152,6 +160,19 @@ function measuredBox(i){
   (r.age>=2?'<p class="note">'+T('Pomiar sprzed ')+r.age+T(' dni.')+'</p>':'')+
   '<small>'+T('Pomiar ')+when+' · '+esc(s.src)+T('. Pomiar dotyczy punktu stacji, nie całej trasy ani stoku.')+'</small></div>';
 }
+const levelsAt=(i,di)=>levelsFor(data?.levels,places[i],i,dates[di]);
+const heights=p=>p[10]&&p[10][1]>p[10][0]?p[10][0]+'-'+p[10][1]+' m':p[4]+' m';
+// Jeden wiersz: świeży śnieg na dole i na górze ośrodka.
+function levelLine(i,di){
+ const l=levelsAt(i,di);if(!l)return '';
+ return '<div class="lvls" aria-label="'+T('Świeży śnieg na dole i na górze')+'">'+[[T('Na dole'),l.low],[T('Na górze'),l.high]].map(([n,x])=>'<div><span>'+n+' · '+x.elev+' m</span><b>'+f1(x.fresh)+' cm</b></div>').join('')+'</div>';
+}
+function levelBox(i,di,m){
+ const l=levelsAt(i,di);if(!l)return '';
+ const row=(n,elev,x)=>'<tr><th>'+n+'<small>'+elev+' m</small></th><td><b>'+f1(x.fresh)+' cm</b></td><td>'+Math.round(x.depth)+' cm</td><td>'+Math.round(x.temp)+'°C</td></tr>';
+ return '<div class="dbox"><h3>'+T('Dół i góra')+'</h3><table class="lvt"><tr><td></td><td>'+T('Świeży 24 h')+'</td><td>'+T('Pokrywa')+'</td><td>'+T('Temp. 9:00')+'</td></tr>'+
+  row(T('Na górze'),l.high.elev,l.high)+(m?row(T('W połowie'),places[i][4],m):'')+row(T('Na dole'),l.low.elev,l.low)+'</table><small>'+T('Wynik i ranking liczone są dla połowy wysokości.')+' '+T('Dla każdej wysokości model bierze najlepiej pasujący punkt w okolicy. Dlatego pokrywa bywa taka sama, a świeżego śniegu czasem wychodzi więcej na dole niż na górze.')+'</small></div>';
+}
 const PAL=['#EEF1EE','#CFE3F5','#8DBDE8','#2F6DB5','#164F96'];
 const MET={fresh:{l:T('Świeży śnieg'),u:T('cm w 24 h do 9:00'),k:'fresh',th:[0.5,2,5,10],fmt:x=>x<0.5?'0':x<10?f1(x):String(Math.round(x))},
  depth:{l:T('Pokrywa'),u:T('cm pokrywy (model)'),k:'depth',th:[10,20,35,60],fmt:x=>String(Math.round(x))},
@@ -207,8 +228,8 @@ function renderOdp(){
   Math.round(m.temp)+T('°C o 9:00, porywy do ')+Math.round(m.gust)+' km/h'+(m.gust>=60?T(', silny wiatr'):''),
   m.vis>=10000?T('Dobra widoczność rano'):m.vis<1000?T('Słaba widoczność rano (mgła lub opad)'):T('Widoczność rano ')+f1(m.vis/1000)+' km'];
  s+='<div class="card"><div class="blue" style="font-size:14px;font-weight:600">'+(ui.win==='72'?T('Najlepiej w ciągu 72 h'):T('Najlepiej ')+dayName(b.di).toLowerCase())+'</div>'+
-  '<div class="hero-name">'+esc(e.p[0])+'</div><div class="small">'+dayName(b.di)+', '+dayLong(dates[b.di])+' · '+e.p[1]+' · '+e.p[4]+' m'+(e.mins?' · '+minsText(e):'')+'</div>'+
-  '<div class="big"><b>'+f1(m.fresh)+T('</b><span>cm świeżego śniegu<br><span class="small">w 24 h do 9:00 (model)</span></span></div>')+
+  '<div class="hero-name">'+esc(e.p[0])+'</div><div class="small">'+dayName(b.di)+', '+dayLong(dates[b.di])+' · '+e.p[1]+' · '+heights(e.p)+(e.mins?' · '+minsText(e):'')+'</div>'+
+  '<div class="big"><b>'+f1(m.fresh)+T('</b><span>cm świeżego śniegu<br><span class="small">w 24 h do 9:00 (model)</span></span></div>')+levelLine(e.i,b.di)+
   '<ul class="why">'+why.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
   T('<div class="scorebar"><span>Wynik warunków</span><b>')+Math.round(m.score)+' / 100</b></div>'+lowSnowNote(m)+
   '<p style="margin:12px 0 0"><button class="btn" data-open="'+e.i+'" data-day="'+b.di+T('">Szczegóły i prognoza godzinowa</button></p></div>');
@@ -249,7 +270,7 @@ function renderTydz(){
  s+='<div class="grid"><div class="hd small" style="text-align:left">'+M.u+'</div>'+dates.map((d,i)=>'<button class="hd'+(i>=3?' pre':'')+(i===sd?' on':'')+'" data-sday="'+i+'" aria-pressed="'+(i===sd)+'" aria-label="'+T('Sortuj według dnia ')+dayLong(d)+'">'+dayShort(d,i)+'<b>'+d.slice(-2)+'</b>'+(i===sd?'▼':'')+'</button>').join('');
  for(const e of list){
   const bd=[0,1,2].reduce((a,b)=>(e.ms[b]?.score??-1)>(e.ms[a]?.score??-1)?b:a,0);
-  s+='<button class="nm" data-open="'+e.i+'" data-day="'+bd+'" aria-label="'+esc(e.p[0])+T(': szczegóły"><span>')+esc(e.p[0].split(' • ')[0])+' <span class="go">›</span></span><small>'+e.p[1]+' · '+e.p[4]+' m'+(e.unknown?T(' · dojazd ?'):e.mins?' · '+minsText(e):'')+'</small>'+(e.tour?'<span>'+avChip(e,0)+'</span>':'')+'</button>';
+  s+='<button class="nm" data-open="'+e.i+'" data-day="'+bd+'" aria-label="'+esc(e.p[0])+T(': szczegóły"><span>')+esc(e.p[0].split(' • ')[0])+' <span class="go">›</span></span><small>'+e.p[1]+' · '+heights(e.p)+(e.unknown?T(' · dojazd ?'):e.mins?' · '+minsText(e):'')+'</small>'+(e.tour?'<span>'+avChip(e,0)+'</span>':'')+'</button>';
   s+=e.ms.map((m,di)=>{
    const on=sel[0]===e.i&&sel[1]===di;
    if(!m)return '<button class="cell na'+(on?' sel':'')+'" data-cell="'+e.i+','+di+'" aria-label="'+esc(e.p[0])+', '+dayLong(dates[di])+T(': brak danych">brak</button>');
@@ -272,8 +293,8 @@ function renderMapa(){
  s+='<div id="map" style="height:min(62vh,520px)"></div>';
  s+='<div class="legend">'+PAL.map((c,i)=>'<span><i style="border-radius:50%;background:'+c+'"></i>'+(i===0?'<0,5':[0.5,2,5,10][i-1]+'+')+' cm</span>').join('')+T('<span><i style="background:#8DBDE8"></i>skitury</span><span>Świeży śnieg w 24 h do 9:00. Dotknij punktu, aby zobaczyć szczegóły.</span></div>');
  const m=sel.ms[di];
- s+='<div class="card"><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(dates[di])).toUpperCase()+(di>=3?T(' · PROGNOZA WSTĘPNA'):'')+'</div><div style="font-size:22px;font-weight:700;letter-spacing:-.5px">'+esc(sel.p[0])+'</div><div class="small">'+kind(sel.tour)+' · '+sel.p[1]+' · '+sel.p[4]+' m</div>'+
-  (m?facts(m)+lowSnowNote(m):T('<p class="note">Brak pełnej prognozy na ten dzień.</p>'))+'<button class="btn" data-open="'+sel.i+'" data-day="'+di+T('">Szczegóły</button></div>');
+ s+='<div class="card"><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(dates[di])).toUpperCase()+(di>=3?T(' · PROGNOZA WSTĘPNA'):'')+'</div><div style="font-size:22px;font-weight:700;letter-spacing:-.5px">'+esc(sel.p[0])+'</div><div class="small">'+kind(sel.tour)+' · '+sel.p[1]+' · '+heights(sel.p)+'</div>'+
+  (m?facts(m)+levelLine(sel.i,di)+lowSnowNote(m):T('<p class="note">Brak pełnej prognozy na ten dzień.</p>'))+'<button class="btn" data-open="'+sel.i+'" data-day="'+di+T('">Szczegóły</button></div>');
  s+=sel.tour?avalancheBox(sel.p):T('<div class="warnbox note">Otwarcie tras: brak potwierdzenia, sprawdź u operatora.</div>');
  setTimeout(()=>drawMap(all,di,sel));
  return s+hiddenNote(all,all);
@@ -307,8 +328,8 @@ function showPlace(i,di,keep){
  }).join('');
  const factors=m?[T('Opad 24 h · ')+f1(m.fresh)+' cm',T('Pokrywa · ')+Math.round(m.depth)+' cm',T('Porywy · ')+Math.round(m.gust)+' km/h',T('Widoczność · ')+f1(m.vis/1000)+' km',T('Temperatura · ')+Math.round(m.temp)+'°C'].map((name,j)=>
  '<div class="line"><span>'+name+'</span><meter min="0" max="'+m.weights[j]+'" value="'+m.points[j]+'"></meter><b>'+f1(m.points[j])+' / '+m.weights[j]+'</b></div>').join('')+capsText(m):'';
- dialog.innerHTML='<div class="hero"><button id="close" aria-label="Zamknij">×</button><small>'+kind(tour)+' · '+p[1]+' · '+p[4]+' m'+(t.mins?T(' · dojazd ')+minsText(t):'')+'</small><h2 id="placeName">'+esc(p[0])+'</h2><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(day.value)).toUpperCase()+(di>=3?T(' · PROGNOZA WSTĘPNA'):'')+'</div>'+
- (m?'<strong>'+f1(m.fresh)+T('</strong> cm świeżego śniegu<br>')+Math.round(m.depth)+T(' cm pokrywy · ')+Math.round(m.temp)+T('° o 9:00'):T('Brak pełnej prognozy'))+'<br><small>'+esc(message)+'</small></div>'+lowSnowNote(m)+(window.GSA?GSA.placeButton(p[0]):'')+week8(i,di,tour)+blocksBox(i)+
+ dialog.innerHTML='<div class="hero"><button id="close" aria-label="Zamknij">×</button><small>'+kind(tour)+' · '+p[1]+' · '+heights(p)+(t.mins?T(' · dojazd ')+minsText(t):'')+'</small><h2 id="placeName">'+esc(p[0])+'</h2><div class="blue small" style="font-weight:700">'+(dayName(di)+', '+dayLong(day.value)).toUpperCase()+(di>=3?T(' · PROGNOZA WSTĘPNA'):'')+'</div>'+
+ (m?'<strong>'+f1(m.fresh)+T('</strong> cm świeżego śniegu<br>')+Math.round(m.depth)+T(' cm pokrywy · ')+Math.round(m.temp)+T('° o 9:00')+(levelsAt(i,di)?' '+T('(w połowie wysokości)'):''):T('Brak pełnej prognozy'))+'<br><small>'+esc(message)+'</small></div>'+lowSnowNote(m)+(window.GSA?GSA.placeButton(p[0]):'')+levelBox(i,di,m)+week8(i,di,tour)+blocksBox(i)+
  measuredBox(i)+(tour?avalancheBox(p):'')+'<div class="dbox"><p class="note">'+(tour?T('Ranking nie ocenia bezpieczeństwa. Sprawdź aktualny komunikat lawinowy i dostępność trasy.'):T('Śnieg naturalny z modelu. Sprawdź otwarcie tras u operatora.'))+'</p>'+'<a target="_blank" rel="noopener" href="'+url+T('">Dojazd ↗</a></div>')+linksBox(i)+
  (hourly?T('<div class="dbox"><h3>Prognoza godzinowa</h3><small>Temperatura · opad śniegu w godzinę · porywy</small><div class="hourly">')+hourly+'</div></div>':'')+
  (m?T('<div class="dbox"><h3>Wynik warunków · ')+Math.round(m.score)+'/100</h3>'+factors+T('<p class="note">Maksimum za 20 cm opadu, 120 cm pokrywy, brak porywów, widoczność 10 km i -4°C. Limity mnożą cały wynik: mało śniegu (skitury poniżej 30 cm ×0,6, poniżej 15 cm ×0,2; zjazdowe od ×0,2 przy 0 cm do ×1 przy 20 cm), porywy powyżej 60 km/h ×0,6, powyżej 80 km/h ×0,2, zjazdowe powyżej +3°C ×0,7. Dane z 9:00, porywy maksymalne od 9:00 do 15:00. Wynik nie ocenia bezpieczeństwa ani dostępności tras.</p></div>'):'')+
@@ -340,7 +361,7 @@ q.oninput=()=>{
  const n=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ł/g,'l'),t=n(q.value.trim());
  if(t.length<2){hits.innerHTML='';return}
  const found=places.map((p,i)=>({p,i})).filter(x=>n(x.p[0]).includes(t)).slice(0,12);
- hits.innerHTML=found.length?found.map(x=>'<button class="alt" data-open="'+x.i+'"><span><b style="font-weight:600">'+esc(x.p[0])+'</b><br><span class="small">'+kind(x.p[7]==='Skitury')+' · '+x.p[1]+' · '+x.p[4]+' m'+(x.p[9]===0?T(' · tylko w katalogu'):'')+'</span></span><b>›</b></button>').join(''):T('<p class="note">Brak w katalogu.</p>');
+ hits.innerHTML=found.length?found.map(x=>'<button class="alt" data-open="'+x.i+'"><span><b style="font-weight:600">'+esc(x.p[0])+'</b><br><span class="small">'+kind(x.p[7]==='Skitury')+' · '+x.p[1]+' · '+heights(x.p)+(x.p[9]===0?T(' · tylko w katalogu'):'')+'</span></span><b>›</b></button>').join(''):T('<p class="note">Brak w katalogu.</p>');
 };
 hits.addEventListener('click',ev=>{const t=ev.target.closest('[data-open]');if(t)showPlace(Number(t.dataset.open),0)});
 view.addEventListener('click',ev=>{

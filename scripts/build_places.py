@@ -2,7 +2,8 @@
 
 Usage: python scripts/build_places.py [--no-network]
 Inputs:  data/catalog/resorts_osd.json (from catalog.py), data/tours.json (curated, hand-edited)
-Row: [name, country, lat, lon, elevation m, driving destination, url, 'Zjazdowe'|'Skitury', avalanche region, shown]
+Row: [name, country, lat, lon, elevation m, driving destination, url, 'Zjazdowe'|'Skitury', avalanche region, shown, [bottom m, top m] or null]
+Touring rows have no last field. The elevation of a resort is the middle between its bottom and top.
 shown: 1 = in rankings and map (named, 2+ lifts; all touring areas), 0 = catalog search only
 """
 import json, math, re, sys, unicodedata
@@ -57,6 +58,10 @@ def elevation(r):
     if lo is not None and hi is not None: return round((lo + hi) / 2)
     return round(hi if hi is not None else lo) if (hi or lo) is not None else None
 
+def bottom_top(r):
+    lo, hi = r.get('min_elev'), r.get('max_elev')
+    return [round(lo), round(hi)] if lo is not None and hi is not None else None
+
 def fill_elevations(rows):
     """Missing heights from Open-Meteo's elevation API (Copernicus DEM 90 m), 100 points a call."""
     idx = [i for i, p in enumerate(rows) if p[4] is None]
@@ -71,7 +76,7 @@ def build(resorts, tours):
     for r in merge([r for r in resorts if downhill(r)]):
         lat, lon = r['center']
         url = (r['websites'] or [None])[0] or 'https://openskimap.org/?obj=' + r['id']
-        out.append([name(r), r['country'], lat, lon, elevation(r), f'{lat},{lon}', url, 'Zjazdowe', None, int(bool(r['name']) and r['lift_count'] >= 2)])
+        out.append([name(r), r['country'], lat, lon, elevation(r), f'{lat},{lon}', url, 'Zjazdowe', None, int(bool(r['name']) and r['lift_count'] >= 2), bottom_top(r)])
     named = [p for p in out if not p[0].startswith('Wyciąg')]
     for p in out:  # unnamed lifts take the nearest named resort's name, if close
         if p[0].startswith('Wyciąg') and named:

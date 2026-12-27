@@ -22,7 +22,7 @@ fi
 mkdir -p "$dst/public" "$dst/tests" "$dst/.github/workflows"
 rm -rf "$dst/public/preview"
 for f in "${files[@]}"; do cp "$src/public/$f" "$dst/public/"; done
-cp "$src"/tests/{metrics.js,avalanche.js,measured.js,views.js,run_js.js} "$dst/tests/"
+cp "$src"/tests/{metrics.js,avalanche.js,measured.js,levels.js,views.js,run_js.js} "$dst/tests/"
 cp "$src"/deploy/README-public.md "$dst/README.md"
 printf '__pycache__/\n*.tmp\n.DS_Store\n' > "$dst/.gitignore"
 if [ "$mode" = locked ]; then

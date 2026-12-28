@@ -2,7 +2,7 @@
 
 This is the depth of the groomed slope, artificial snow included. The model in forecast.py knows natural snow only.
 Sources and their rules were checked 28.12.2026: only pages whose robots.txt allows it. Left out on purpose:
-Czarna Góra and Zieleniec (robots.txt excludes AI tools), Harrachov (its firewall blocks scripts), skionline.pl and skiinfo.pl (terms forbid copying).
+Czarna Góra, Zieleniec and Tylicz (robots.txt excludes AI tools), Harrachov (its firewall blocks scripts), skionline.pl and skiinfo.pl (terms forbid copying).
 A failing page never stops the forecast. The last report is kept for up to KEEP_DAYS days, with its own date.
 """
 import json, re, ssl, sys, time
@@ -112,6 +112,21 @@ def pkl(name):
     return parse
 
 
+def jaworki(page):
+    runs = []
+    for tr in re.findall(r'<tr.*?</tr>', page, flags=re.S):
+        c, raw = cells(tr), re.findall(r'<td.*?</td>', tr, flags=re.S)
+        m = re.fullmatch(r'(\d+)(?:\s*-\s*(\d+))?\s*cm', c[1]) if len(c) > 2 else None
+        if m:
+            runs.append((int(m[1]), int(m[2] or m[1]), 'ico-tak' in raw[2]))
+    return {'Arena narciarska Jaworki Homole': runs}
+
+
+def swiniorka(page):
+    # "trasa 950m (warunki / śnieg): dobre / 30 cm"; a closed run has no number
+    return {'Stacja Narciarska Świniorka': [(int(x), int(x), True) for x in re.findall(r'/\s*(\d+)\s*cm', text(page))]}
+
+
 def one(name, before='', after=''):
     """One number or range for the whole resort, found by the words around it."""
     pattern = re.compile(before + r'(\d+)(?:\s*[-–]\s*(\d+))?\s*cm' + after)
@@ -133,7 +148,15 @@ SOURCES = [
     *((u, u, 'pkl.pl', pkl(n)) for u, n in (
         ('https://www.pkl.pl/jaworzyna-krynicka/trasy-narciarskie.html', 'Jaworzyna Krynicka'),
         ('https://www.pkl.pl/palenica/trasy-narciarskie.html', 'Palenica'))),
+    ('https://arenanarciarska.pl/pogoda-i-warunki-narciarskie',) * 2 + ('arenanarciarska.pl', jaworki),
+    ('https://skidolina.pl/',) * 2 + ('skidolina.pl', swiniorka),
     *((u, u, s, one(*a)) for u, s, *a in (
+        ('https://www.zwardonski.pl/', 'zwardonski.pl', 'Zwardoń Ski', r'Pokrywa śniegu\s*'),
+        ('https://www.czarnygron.pl/', 'czarnygron.pl', 'Stacja Narciarska Czarny Groń', r'Pokrywa śniegu[\s.]*'),
+        ('https://lawortaski.pl/', 'lawortaski.pl', 'Laworta', r'Pokrywa śnieżna\s*'),
+        ('https://ustrzyki-narty.pl/', 'ustrzyki-narty.pl', 'Gromadzyń', r'Pokrywa:\s*'),
+        # closed until further notice (28.12.2026): the depth counts again when the lifts run
+        ('https://www.kiczeraski.pl/', 'kiczeraski.pl', 'Kiczera Ski', r'Pokrywa\s*', r'(?!.{0,80}Wyciągi nieczynne)'),
         ('https://www.wierchomla.com.pl/stacja-narciarska-zima/wyciagi-i-trasy', 'wierchomla.com.pl', 'Dwie Doliny Muszyna-Wierchomla', '', r'\s*Pokrywa śnieżna'),
         ('https://www.dolnimorava.cz/en/ski-slopes-and-chairlifts', 'dolnimorava.cz', 'Dolní Morava sport & relax resort', r'Snow height\s*'),
         ('https://rokytnice.nhr.cz/svahy', 'rokytnice.nhr.cz', 'Skiareál Horní Domky - Lysá Hora', r'výška sněhu\s*(?:-->\s*)?'),

@@ -77,6 +77,13 @@ class Reports(unittest.TestCase):
         self.assertNotIn('C', got['at'])
         self.assertEqual(got['errors'], {'https://b/': 'OSError'})
 
+    def test_update_keeps_the_forecast(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/'data.json'
+            p.write_text('{"at": "rano", "rows": [1], "resorts": {"at": {}}}')
+            r.update(NOW, p, None, lambda now, path: dict(at={'A': 1}, errors={}))
+            self.assertEqual(json.loads(p.read_text()), {'at': 'rano', 'rows': [1], 'resorts': {'at': {'A': 1}, 'errors': {}}})
+
     def test_one_retry(self):
         calls = []
         def opener(req, timeout, context):

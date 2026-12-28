@@ -5,12 +5,13 @@ Sources and their rules were checked 28.12.2026: only pages whose robots.txt all
 Czarna Góra and Zieleniec (robots.txt excludes AI tools), Harrachov (its firewall blocks scripts), skionline.pl and skiinfo.pl (terms forbid copying).
 A failing page never stops the forecast. The last report is kept for up to KEEP_DAYS days, with its own date.
 """
-import json, re, ssl, time
+import json, re, ssl, sys, time
 from datetime import datetime
 from html import unescape
 from pathlib import Path
 from statistics import median
 from urllib.request import urlopen, Request
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).parent
 UA = {'User-Agent': 'gdzie-snieg (private)'}
@@ -175,8 +176,20 @@ def reports(now, path=None, opener=urlopen, sources=SOURCES):
     return dict(at=out, errors=errors)
 
 
+def update(now, data_path, path, get=reports):
+    """Put new reports into an existing data.json; the forecast and its date stay as they are."""
+    data = json.loads(Path(data_path).read_text())
+    data['resorts'] = get(now, path)
+    Path(data_path).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
+    return data['resorts']
+
+
 if __name__ == '__main__':
-    r = reports(datetime.now().astimezone())
+    now = datetime.now(ZoneInfo('Europe/Warsaw'))
+    if '--update' in sys.argv:
+        r = update(now, ROOT/'public'/'data.json', ROOT/'resorts.json')
+    else:
+        r = reports(now)
     for k, v in sorted(r['at'].items()):
         print(k, v['cm'], v['src'])
     print(r['errors'])

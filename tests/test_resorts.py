@@ -54,7 +54,7 @@ class Readers(unittest.TestCase):
                  'Svatý Petr - Pláň']
         for _, _, _, parse in r.SOURCES[5:]:
             fixed += parse('')
-        self.assertEqual(len(fixed), 19)
+        self.assertEqual(len(fixed), 18)
         for n in fixed:
             self.assertEqual(names.count(n), 1, n)
 

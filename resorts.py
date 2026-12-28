@@ -2,7 +2,7 @@
 
 This is the depth of the groomed slope, artificial snow included. The model in forecast.py knows natural snow only.
 Sources and their rules were checked 28.12.2026: only pages whose robots.txt allows it. Left out on purpose:
-Czarna Góra and Zieleniec (robots.txt excludes AI tools), skionline.pl and skiinfo.pl (terms forbid copying).
+Czarna Góra and Zieleniec (robots.txt excludes AI tools), Harrachov (its firewall blocks scripts), skionline.pl and skiinfo.pl (terms forbid copying).
 A failing page never stops the forecast. The last report is kept for up to KEEP_DAYS days, with its own date.
 """
 import json, re, ssl, time
@@ -134,7 +134,6 @@ SOURCES = [
         ('https://www.pkl.pl/palenica/trasy-narciarskie.html', 'Palenica'))),
     *((u, u, s, one(*a)) for u, s, *a in (
         ('https://www.wierchomla.com.pl/stacja-narciarska-zima/wyciagi-i-trasy', 'wierchomla.com.pl', 'Dwie Doliny Muszyna-Wierchomla', '', r'\s*Pokrywa śnieżna'),
-        ('https://skiareal.com/', 'skiareal.com', 'Harrachov', r'Výška sněhu na sjezdovkách\s*'),
         ('https://www.dolnimorava.cz/en/ski-slopes-and-chairlifts', 'dolnimorava.cz', 'Dolní Morava sport & relax resort', r'Snow height\s*'),
         ('https://rokytnice.nhr.cz/svahy', 'rokytnice.nhr.cz', 'Skiareál Horní Domky - Lysá Hora', r'výška sněhu\s*(?:-->\s*)?'),
         ('https://bachledka.sk/', 'bachledka.sk', 'Bachledova dolina', '', r'\s*Hĺbka snehu'),

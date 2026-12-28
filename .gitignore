@@ -1,5 +1,6 @@
 __pycache__/
 usage.json
+resorts.json
 public/data.json
 *.tmp
 .DS_Store

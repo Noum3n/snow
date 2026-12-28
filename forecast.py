@@ -154,7 +154,7 @@ def avalanche(now, opener=urlopen):
     return result
 
 def update():
-    import stations as st
+    import resorts, stations as st
     places = json.loads((PUBLIC/'places.json').read_text())
     now = datetime.now(ZoneInfo('Europe/Warsaw'))
     meas = st.measured(places, now)          # never raises; errors are kept per country
@@ -172,6 +172,8 @@ def update():
     except Exception as e:
         print('Bottom and top failed:', type(e).__name__)
     data['avalanche'] = avalanche(now)
+    data['resorts'] = resorts.reports(now, ROOT/'resorts.json')   # never raises; errors are kept per page
+    print('Resort reports:', len(data['resorts']['at']), data['resorts']['errors'])
     try:
         time.sleep(60)                        # Open-Meteo allows about 600 locations a minute
         model = st.model_at_stations(meas['stations'])

@@ -72,7 +72,7 @@ class Levels(unittest.TestCase):
     def run_update(self, limit, broken=False):
         import json as j
         from unittest import mock
-        import stations as st
+        import resorts, stations as st
         with tempfile.TemporaryDirectory() as d:
             d=Path(d); (d/'places.json').write_text(j.dumps(self.P))
             calls=[]
@@ -82,6 +82,7 @@ class Levels(unittest.TestCase):
                 h={k:[1]*24 for k in f.FIELDS.split(',')}; h['time']=[f'2026-12-25T{x:02d}:00' for x in range(24)]
                 return [dict(hourly=dict(h)) for _ in places]
             with mock.patch.multiple(f,PUBLIC=d,ROOT=d,LIMIT_DAY=limit,fetch=fetch,avalanche=lambda now:{}), \
+                 mock.patch.object(resorts,'reports',lambda n,p:dict(at={},errors={})), \
                  mock.patch.object(f.time,'sleep'), mock.patch.object(st,'measured',lambda p,n:dict(stations=[],errors={})):
                 f.update()
             return calls, j.loads((d/'data.json').read_text()), sum(j.loads((d/'usage.json').read_text()).values())

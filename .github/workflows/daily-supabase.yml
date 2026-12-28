@@ -18,6 +18,10 @@ on:
         description: 'Tylko powiadomienie testowe na wszystkie telefony (bez pobierania danych)'
         type: boolean
         default: false
+      raporty:
+        description: 'Tylko raporty ośrodków (pokrywa na trasach), prognoza zostaje bez zmian'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -41,9 +45,10 @@ jobs:
         name: Czy dziś trzeba pobrać dane
         env:
           TEST: ${{ inputs.test }}
+          RAPORTY: ${{ inputs.raporty }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then echo "Brak sekretów Supabase, pomijam."; echo run=false >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "$TEST" = "true" ]; then echo run=false >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$TEST" = "true" ] || [ "$RAPORTY" = "true" ]; then echo run=false >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
           python scripts/supabase_store.py fresh >> "$GITHUB_OUTPUT"
       - name: Testy
@@ -56,12 +61,22 @@ jobs:
         run: |
           python scripts/supabase_store.py get usage.json
           python scripts/supabase_store.py get pairs.json
+          python scripts/supabase_store.py get resorts.json
           python forecast.py
+          python scripts/supabase_store.py put
+      - name: Tylko raporty ośrodków
+        if: ${{ inputs.raporty && env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
+        run: |
+          python -m unittest tests.test_resorts
+          python scripts/supabase_store.py getgz data.json
+          python scripts/supabase_store.py getgz places.json
+          python scripts/supabase_store.py get resorts.json
+          python resorts.py --update
           python scripts/supabase_store.py put
       # Powiadomienia o opadach (scripts/alerts.py): także gdy dzisiejsze dane już są (wtedy z magazynu).
       # Wysyła tylko 6:30-21:00, więc poranny start o 5:09 nic nie wysyła, a start o 6:39 tak. Raz na śnieżycę.
       - name: Powiadomienia o opadach
-        if: ${{ !cancelled() && env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
+        if: ${{ !cancelled() && !inputs.raporty && env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
         env:
           TEST: ${{ inputs.test }}
         run: |

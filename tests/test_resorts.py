@@ -47,6 +47,16 @@ class Readers(unittest.TestCase):
         self.assertEqual(r.one('X', '', r'\s*Hĺbka snehu')('<i>5 cm</i> nový <div>60 cm</div><div>Hĺbka snehu</div>'), {'X': [(60, 60, True)]})
         self.assertEqual(r.one('X', 'Snow height')('nothing'), {'X': []})
 
+    def test_polish_pages(self):
+        page = ('<tr><td>I. Czerwona</td><td>40 - 50 cm</td><td><i class="ico-tak"></i></td></tr>'
+                '<tr><td>III.</td><td>10 -15 cm</td><td><i class="ico-nie"></i></td></tr><tr><td>II.</td><td>-</td><td></td></tr>')
+        self.assertEqual(r.jaworki(page), {'Arena narciarska Jaworki Homole': [(40, 50, True), (10, 15, False)]})
+        self.assertEqual(r.swiniorka('trasa 950m (warunki / śnieg): <b>dobre / 30 cm</b> trasa 550m (warunki / śnieg): - / -'),
+                         {'Stacja Narciarska Świniorka': [(30, 30, True)]})
+        kiczera = next(s[3] for s in r.SOURCES if s[2] == 'kiczeraski.pl')
+        self.assertEqual(kiczera('Pokrywa 10-50 cm Opady brak Wyciągi nieczynne'), {'Kiczera Ski': []})
+        self.assertEqual(kiczera('Pokrywa 10-50 cm Opady brak Wyciągi czynne'), {'Kiczera Ski': [(10, 50, True)]})
+
     def test_names_are_in_the_catalog(self):
         names = [p[0] for p in json.loads((Path(r.__file__).parent/'public'/'places.json').read_text()) if p[7] == 'Zjazdowe' and p[9]]
         fixed = ['Białka Tatrzańska, Kotelnica', 'Białka Tatrzańska, Bania', 'Białka Tatrzańska, Kaniówka', 'Szczyrk Mountain Resort', 'COS Szczyrk',
@@ -54,7 +64,7 @@ class Readers(unittest.TestCase):
                  'Svatý Petr - Pláň']
         for _, _, _, parse in r.SOURCES[5:]:
             fixed += parse('')
-        self.assertEqual(len(fixed), 18)
+        self.assertEqual(len(fixed), 25)
         for n in fixed:
             self.assertEqual(names.count(n), 1, n)
 
